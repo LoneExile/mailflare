@@ -36,6 +36,7 @@ const fixtures = {
 	resetConfirm: await load("pwp-reset-confirm", "src/app/api/auth/password-reset/confirm/route.ts"),
 	authorize: await load("pwp-authorize", "src/lib/auth/webauthn/authorize.ts"),
 	grants: await load("pwp-grants", "src/lib/auth/webauthn/grants.ts"),
+	passkey: await load("pwp-passkey", "src/app/api/settings/passkeys/[id]/route.ts"),
 };
 const login = (await fixtures.login.import()).POST;
 const device = (await fixtures.device.import()).POST;
@@ -44,7 +45,8 @@ const settings = await fixtures.settings.import();
 const resetRequest = (await fixtures.resetRequest.import()).POST;
 const resetConfirm = (await fixtures.resetConfirm.import()).POST;
 const { authorizeSecurityChange } = await fixtures.authorize.import();
-const { createStepUpGrant } = await fixtures.grants.import();
+const { consumeStepUpGrant, createStepUpGrant } = await fixtures.grants.import();
+const passkeyRoute = await fixtures.passkey.import();
 
 let sqlite;
 after(() => {
@@ -148,4 +150,40 @@ test("removing a password is still possible under off", async () => {
 	const response = await settings.DELETE(json("/api/settings/password", "DELETE", { stepUpToken }));
 	assert.equal(response.status, 200);
 	assert.notEqual(sqlite.prepare("SELECT password_hash FROM users WHERE id = 'u1'").get().password_hash, HASH);
+});
+
+const removePasskey = (stepUpToken) =>
+	passkeyRoute.DELETE(json("/api/settings/passkeys/p1", "DELETE", { stepUpToken }), { params: Promise.resolve({ id: "p1" }) });
+const passkeyCount = () => sqlite.prepare("SELECT COUNT(*) AS n FROM passkey_credentials WHERE user_id = 'u1'").get().n;
+
+test("DELETE /api/settings/passkeys/[id]: under off a stored password is no way in, so the last passkey stays and the grant is kept", async () => {
+	for (const value of ["off", " OFF "]) {
+		setup({ PASSWORD_LOGIN: value }, { passkey: true });
+		const stepUpToken = await grant("passkey.remove");
+		const response = await removePasskey(stepUpToken);
+		assert.equal(response.status, 409, value);
+		assert.equal((await response.json()).code, "last_method");
+		assert.equal(passkeyCount(), 1);
+		assert.deepEqual(globalThis.pwPolicy.audit, []);
+		const unspent = await consumeStepUpGrant({}, { token: stepUpToken, userId: "u1", sessionToken: "session-1", action: "passkey.remove" });
+		assert.equal(unspent, true, "the grant was not spent");
+	}
+});
+
+for (const env of [{}, { PASSWORD_LOGIN: "on" }]) {
+	test(`DELETE /api/settings/passkeys/[id] still removes the last passkey of an account with a password when PASSWORD_LOGIN is ${JSON.stringify(env.PASSWORD_LOGIN ?? null)}`, async () => {
+		setup(env, { passkey: true });
+		const response = await removePasskey(await grant("passkey.remove"));
+		assert.equal(response.status, 200);
+		assert.equal(passkeyCount(), 0);
+		assert.deepEqual(globalThis.pwPolicy.audit, ["auth.passkey_removed"]);
+	});
+}
+
+test("DELETE /api/settings/passkeys/[id] under off removes one of two passkeys", async () => {
+	setup({ PASSWORD_LOGIN: "off" }, { passkey: true });
+	sqlite.exec("INSERT INTO passkey_credentials (id, user_id, credential_id, credential_hash, public_key, device_type, name, created_at) VALUES ('p2', 'u1', 'c2', 'h2', 'k', 'singleDevice', 'Key 2', 2)");
+	const response = await removePasskey(await grant("passkey.remove"));
+	assert.equal(response.status, 200);
+	assert.deepEqual(sqlite.prepare("SELECT id FROM passkey_credentials WHERE user_id = 'u1'").all().map((row) => row.id), ["p2"]);
 });
