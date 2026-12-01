@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "Gyara",
 	"mcp.settings.editTitle": "Gyara {name}",
 	"mcp.settings.saveChanges": "Adana canje-canje",
-	"mcp.settings.keepSecret": "Bar shi fanko don riƙe token da aka adana."
+	"mcp.settings.keepSecret": "Bar shi fanko don riƙe token da aka adana.",
+	"sendFailed.notSent": "Ba a aika ba",
+	"sendFailed.resend": "Sake aikawa",
+	"sendFailed.resending": "Ana sake aikawa…",
+	"sendFailed.resendFailed": "Ba a iya sake aika wannan saƙon ba"
 }

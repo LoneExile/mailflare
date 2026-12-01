@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "Düzenle",
 	"mcp.settings.editTitle": "{name} öğesini düzenle",
 	"mcp.settings.saveChanges": "Değişiklikleri kaydet",
-	"mcp.settings.keepSecret": "Kayıtlı belirteci korumak için boş bırakın."
+	"mcp.settings.keepSecret": "Kayıtlı belirteci korumak için boş bırakın.",
+	"sendFailed.notSent": "Gönderilmedi",
+	"sendFailed.resend": "Yeniden gönder",
+	"sendFailed.resending": "Yeniden gönderiliyor…",
+	"sendFailed.resendFailed": "Bu ileti yeniden gönderilemedi"
 }

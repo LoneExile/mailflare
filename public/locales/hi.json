@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "संपादित करें",
 	"mcp.settings.editTitle": "{name} संपादित करें",
 	"mcp.settings.saveChanges": "बदलाव सहेजें",
-	"mcp.settings.keepSecret": "सहेजा टोकन रखने के लिए खाली छोड़ें।"
+	"mcp.settings.keepSecret": "सहेजा टोकन रखने के लिए खाली छोड़ें।",
+	"sendFailed.notSent": "भेजा नहीं गया",
+	"sendFailed.resend": "फिर से भेजें",
+	"sendFailed.resending": "फिर से भेजा जा रहा है…",
+	"sendFailed.resendFailed": "यह संदेश फिर से नहीं भेजा जा सका"
 }

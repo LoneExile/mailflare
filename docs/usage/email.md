@@ -54,6 +54,7 @@ Treat results as a hint: some mail apps block or preload images.
 | --- | --- |
 | "Too late to cancel" | The message is already sending |
 | Addresses "bounced or reported spam" | Ask your admin to check the [suppression list](../deliverability.md) |
+| A message shows "Not sent" | The provider refused it. Read the error, fix the cause, then select **Resend**. |
 | Attachment refused | Make it smaller or share it from [Drive](drive.md) |
 
 ## Related

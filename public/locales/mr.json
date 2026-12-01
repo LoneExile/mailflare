@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "संपादित करा",
 	"mcp.settings.editTitle": "{name} संपादित करा",
 	"mcp.settings.saveChanges": "बदल जतन करा",
-	"mcp.settings.keepSecret": "जतन केलेले टोकन ठेवण्यासाठी रिकामे सोडा."
+	"mcp.settings.keepSecret": "जतन केलेले टोकन ठेवण्यासाठी रिकामे सोडा.",
+	"sendFailed.notSent": "पाठवले नाही",
+	"sendFailed.resend": "पुन्हा पाठवा",
+	"sendFailed.resending": "पुन्हा पाठवत आहे…",
+	"sendFailed.resendFailed": "हा संदेश पुन्हा पाठवता आला नाही"
 }

@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "ویرایش",
 	"mcp.settings.editTitle": "ویرایش {name}",
 	"mcp.settings.saveChanges": "ذخیره تغییرات",
-	"mcp.settings.keepSecret": "برای حفظ توکن ذخیره‌شده خالی بگذارید."
+	"mcp.settings.keepSecret": "برای حفظ توکن ذخیره‌شده خالی بگذارید.",
+	"sendFailed.notSent": "ارسال نشد",
+	"sendFailed.resend": "ارسال مجدد",
+	"sendFailed.resending": "در حال ارسال مجدد…",
+	"sendFailed.resendFailed": "ارسال مجدد این پیام ممکن نبود"
 }

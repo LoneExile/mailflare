@@ -3208,5 +3208,9 @@
 	"agent.action.add_note": "Добавить заметку",
 	"agent.action.approve": "Одобрить",
 	"agent.action.waiting": "Ожидает вас",
-	"agent.action.finishUnsubscribe": "Откройте страницу отправителя, чтобы завершить отписку"
+	"agent.action.finishUnsubscribe": "Откройте страницу отправителя, чтобы завершить отписку",
+	"sendFailed.notSent": "Не отправлено",
+	"sendFailed.resend": "Отправить повторно",
+	"sendFailed.resending": "Повторная отправка…",
+	"sendFailed.resendFailed": "Не удалось повторно отправить это сообщение"
 }

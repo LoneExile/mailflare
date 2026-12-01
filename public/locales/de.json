@@ -3166,5 +3166,9 @@
 	"agent.action.add_note": "Notiz hinzufügen",
 	"agent.action.approve": "Genehmigen",
 	"agent.action.waiting": "Wartet auf dich",
-	"agent.action.finishUnsubscribe": "Seite des Absenders öffnen, um die Abmeldung abzuschließen"
+	"agent.action.finishUnsubscribe": "Seite des Absenders öffnen, um die Abmeldung abzuschließen",
+	"sendFailed.notSent": "Nicht gesendet",
+	"sendFailed.resend": "Erneut senden",
+	"sendFailed.resending": "Wird erneut gesendet…",
+	"sendFailed.resendFailed": "Diese Nachricht konnte nicht erneut gesendet werden"
 }

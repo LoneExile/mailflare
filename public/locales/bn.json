@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "সম্পাদনা",
 	"mcp.settings.editTitle": "{name} সম্পাদনা",
 	"mcp.settings.saveChanges": "পরিবর্তন সংরক্ষণ",
-	"mcp.settings.keepSecret": "সংরক্ষিত টোকেন রাখতে ফাঁকা রাখুন।"
+	"mcp.settings.keepSecret": "সংরক্ষিত টোকেন রাখতে ফাঁকা রাখুন।",
+	"sendFailed.notSent": "পাঠানো হয়নি",
+	"sendFailed.resend": "আবার পাঠান",
+	"sendFailed.resending": "আবার পাঠানো হচ্ছে…",
+	"sendFailed.resendFailed": "এই বার্তাটি আবার পাঠানো যায়নি"
 }

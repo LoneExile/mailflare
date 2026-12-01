@@ -3208,5 +3208,9 @@
 	"agent.action.add_note": "Dodaj notatkę",
 	"agent.action.approve": "Zatwierdź",
 	"agent.action.waiting": "Czeka na Ciebie",
-	"agent.action.finishUnsubscribe": "Otwórz stronę nadawcy, aby dokończyć rezygnację z subskrypcji"
+	"agent.action.finishUnsubscribe": "Otwórz stronę nadawcy, aby dokończyć rezygnację z subskrypcji",
+	"sendFailed.notSent": "Nie wysłano",
+	"sendFailed.resend": "Wyślij ponownie",
+	"sendFailed.resending": "Ponowne wysyłanie…",
+	"sendFailed.resendFailed": "Nie udało się ponownie wysłać tej wiadomości"
 }

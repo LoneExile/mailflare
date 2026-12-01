@@ -3157,5 +3157,9 @@
 	"mcp.settings.edit": "แก้ไข",
 	"mcp.settings.editTitle": "แก้ไข {name}",
 	"mcp.settings.saveChanges": "บันทึกการเปลี่ยนแปลง",
-	"mcp.settings.keepSecret": "เว้นว่างเพื่อใช้โทเค็นที่บันทึกไว้"
+	"mcp.settings.keepSecret": "เว้นว่างเพื่อใช้โทเค็นที่บันทึกไว้",
+	"sendFailed.notSent": "ยังไม่ได้ส่ง",
+	"sendFailed.resend": "ส่งอีกครั้ง",
+	"sendFailed.resending": "กำลังส่งอีกครั้ง…",
+	"sendFailed.resendFailed": "ไม่สามารถส่งข้อความนี้อีกครั้งได้"
 }

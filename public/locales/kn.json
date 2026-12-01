@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "ಸಂಪಾದಿಸಿ",
 	"mcp.settings.editTitle": "{name} ಸಂಪಾದಿಸಿ",
 	"mcp.settings.saveChanges": "ಬದಲಾವಣೆ ಉಳಿಸಿ",
-	"mcp.settings.keepSecret": "ಉಳಿಸಿದ ಟೋಕನ್ ಇರಿಸಲು ಖಾಲಿ ಬಿಡಿ."
+	"mcp.settings.keepSecret": "ಉಳಿಸಿದ ಟೋಕನ್ ಇರಿಸಲು ಖಾಲಿ ಬಿಡಿ.",
+	"sendFailed.notSent": "ಕಳುಹಿಸಲಾಗಿಲ್ಲ",
+	"sendFailed.resend": "ಮರುಕಳುಹಿಸಿ",
+	"sendFailed.resending": "ಮರುಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…",
+	"sendFailed.resendFailed": "ಈ ಸಂದೇಶವನ್ನು ಮರುಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ"
 }

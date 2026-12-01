@@ -3208,5 +3208,9 @@
 	"agent.action.add_note": "Додати нотатку",
 	"agent.action.approve": "Схвалити",
 	"agent.action.waiting": "Очікує на вас",
-	"agent.action.finishUnsubscribe": "Відкрийте сторінку відправника, щоб завершити відписку"
+	"agent.action.finishUnsubscribe": "Відкрийте сторінку відправника, щоб завершити відписку",
+	"sendFailed.notSent": "Не надіслано",
+	"sendFailed.resend": "Надіслати повторно",
+	"sendFailed.resending": "Повторне надсилання…",
+	"sendFailed.resendFailed": "Не вдалося повторно надіслати це повідомлення"
 }

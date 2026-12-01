@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "ਸੋਧੋ",
 	"mcp.settings.editTitle": "{name} ਸੋਧੋ",
 	"mcp.settings.saveChanges": "ਬਦਲਾਅ ਸੰਭਾਲੋ",
-	"mcp.settings.keepSecret": "ਸੰਭਾਲਿਆ ਟੋਕਨ ਰੱਖਣ ਲਈ ਖਾਲੀ ਛੱਡੋ।"
+	"mcp.settings.keepSecret": "ਸੰਭਾਲਿਆ ਟੋਕਨ ਰੱਖਣ ਲਈ ਖਾਲੀ ਛੱਡੋ।",
+	"sendFailed.notSent": "ਭੇਜਿਆ ਨਹੀਂ ਗਿਆ",
+	"sendFailed.resend": "ਦੁਬਾਰਾ ਭੇਜੋ",
+	"sendFailed.resending": "ਦੁਬਾਰਾ ਭੇਜਿਆ ਜਾ ਰਿਹਾ ਹੈ…",
+	"sendFailed.resendFailed": "ਇਹ ਸੁਨੇਹਾ ਦੁਬਾਰਾ ਨਹੀਂ ਭੇਜਿਆ ਜਾ ਸਕਿਆ"
 }

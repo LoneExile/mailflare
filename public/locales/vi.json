@@ -3143,5 +3143,9 @@
 	"mcp.settings.edit": "Sửa",
 	"mcp.settings.editTitle": "Sửa {name}",
 	"mcp.settings.saveChanges": "Lưu thay đổi",
-	"mcp.settings.keepSecret": "Để trống để giữ token đã lưu."
+	"mcp.settings.keepSecret": "Để trống để giữ token đã lưu.",
+	"sendFailed.notSent": "Chưa gửi",
+	"sendFailed.resend": "Gửi lại",
+	"sendFailed.resending": "Đang gửi lại…",
+	"sendFailed.resendFailed": "Không thể gửi lại thư này"
 }
