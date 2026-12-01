@@ -18,7 +18,10 @@ export type AuthActivityAction =
 	| "auth.admin_recovery_created"
 	| "auth.admin_password_reset"
 	| "auth.app_password_created"
-	| "auth.app_password_revoked";
+	| "auth.app_password_revoked"
+	| "auth.oidc_login"
+	| "auth.oidc_linked"
+	| "auth.oidc_unlinked";
 
 export type AuthActivityMetadata = {
 	ipAddress: string;

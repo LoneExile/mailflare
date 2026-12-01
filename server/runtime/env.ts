@@ -86,6 +86,13 @@ export function createNodeRuntime(): NodeRuntime {
 		// Documented in .env.docker.example / docs/deploy-docker.md and read from env by the app. Without
 		// them here they never reached the code (INBOUND_REQUIRE_SIGNED_HEADERS=1 stayed off).
 		INBOUND_REQUIRE_SIGNED_HEADERS: optional("INBOUND_REQUIRE_SIGNED_HEADERS"),
+		// Node-only sign-in settings: they reach the code only through this list.
+		OIDC_ISSUER: optional("OIDC_ISSUER"),
+		OIDC_CLIENT_ID: optional("OIDC_CLIENT_ID"),
+		OIDC_CLIENT_SECRET: optional("OIDC_CLIENT_SECRET"),
+		OIDC_LABEL: optional("OIDC_LABEL"),
+		OIDC_REQUIRED_CLAIMS: optional("OIDC_REQUIRED_CLAIMS"),
+		PASSWORD_LOGIN: optional("PASSWORD_LOGIN"),
 		RESEND_API_KEY: optional("RESEND_API_KEY"),
 		AWS_ACCESS_KEY_ID: optional("AWS_ACCESS_KEY_ID"),
 		AWS_SECRET_ACCESS_KEY: optional("AWS_SECRET_ACCESS_KEY"),

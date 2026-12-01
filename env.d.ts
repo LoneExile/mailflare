@@ -86,6 +86,18 @@ interface CloudflareEnv {
 	CF_ACCOUNT_ID?: string;
 	/** Public origin of this install (https://mail.example.com) when it sits behind a proxy. */
 	APP_URL?: string;
+	/** Node runtime only: OpenID Connect issuer URL (https, or http on loopback). Unset turns single sign-on off. */
+	OIDC_ISSUER?: string;
+	/** Node runtime only: OpenID Connect client id. */
+	OIDC_CLIENT_ID?: string;
+	/** Node runtime only: OpenID Connect client secret. Keep this secret. */
+	OIDC_CLIENT_SECRET?: string;
+	/** Node runtime only: text on the sign-in button (default "SSO", at most 40 characters). */
+	OIDC_LABEL?: string;
+	/** Node runtime only: JSON object of claims an ID token must carry with exactly these values. */
+	OIDC_REQUIRED_CLAIMS?: string;
+	/** Node runtime only: "off" refuses password sign-in, step-up by password, password change and reset. */
+	PASSWORD_LOGIN?: string;
 	/** Node runtime only: set when a reverse proxy terminates TLS, so x-forwarded-proto is trusted. */
 	TRUST_PROXY?: string;
 	/** VAPID public key (uncompressed P-256 point, URL-safe base64) for Web Push. */
