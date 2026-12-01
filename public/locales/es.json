@@ -3187,5 +3187,9 @@
 	"agent.action.add_note": "Añadir nota",
 	"agent.action.approve": "Aprobar",
 	"agent.action.waiting": "Esperando tu respuesta",
-	"agent.action.finishUnsubscribe": "Abre la página del remitente para terminar de cancelar la suscripción"
+	"agent.action.finishUnsubscribe": "Abre la página del remitente para terminar de cancelar la suscripción",
+	"sendFailed.notSent": "No enviado",
+	"sendFailed.resend": "Reenviar",
+	"sendFailed.resending": "Reenviando…",
+	"sendFailed.resendFailed": "No se pudo reenviar este mensaje"
 }

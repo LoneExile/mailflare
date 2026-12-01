@@ -36,6 +36,8 @@ export type Message = {
 	category?: string | null;
 	/** Normalised sender address, null on rows from before promotions. */
 	senderAddress?: string | null;
+	/** The provider's reason when the send failed; set on failed messages only. */
+	sendError?: string | null;
 	/** When a scheduled send will go out; set on rows in the Scheduled list. */
 	scheduledAt?: string | null;
 	/** Opens counted by the read-receipt pixel; absent when the message was sent without one. */

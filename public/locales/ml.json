@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "തിരുത്തുക",
 	"mcp.settings.editTitle": "{name} തിരുത്തുക",
 	"mcp.settings.saveChanges": "മാറ്റങ്ങൾ സേവ് ചെയ്യുക",
-	"mcp.settings.keepSecret": "സേവ് ചെയ്ത ടോക്കൺ നിലനിർത്താൻ ശൂന്യമായി വിടുക."
+	"mcp.settings.keepSecret": "സേവ് ചെയ്ത ടോക്കൺ നിലനിർത്താൻ ശൂന്യമായി വിടുക.",
+	"sendFailed.notSent": "അയച്ചിട്ടില്ല",
+	"sendFailed.resend": "വീണ്ടും അയയ്ക്കുക",
+	"sendFailed.resending": "വീണ്ടും അയയ്ക്കുന്നു…",
+	"sendFailed.resendFailed": "ഈ സന്ദേശം വീണ്ടും അയയ്ക്കാൻ കഴിഞ്ഞില്ല"
 }

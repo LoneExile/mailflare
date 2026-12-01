@@ -3143,5 +3143,9 @@
 	"mcp.settings.edit": "編集",
 	"mcp.settings.editTitle": "{name} を編集",
 	"mcp.settings.saveChanges": "変更を保存",
-	"mcp.settings.keepSecret": "空欄にすると保存済みのトークンを保持します。"
+	"mcp.settings.keepSecret": "空欄にすると保存済みのトークンを保持します。",
+	"sendFailed.notSent": "未送信",
+	"sendFailed.resend": "再送信",
+	"sendFailed.resending": "再送信中…",
+	"sendFailed.resendFailed": "このメッセージを再送信できませんでした"
 }

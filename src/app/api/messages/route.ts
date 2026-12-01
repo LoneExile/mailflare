@@ -15,6 +15,8 @@ import { buildSearchConditions } from "@/lib/search/conditions";
 import { getRequestTimeZone } from "@/lib/time/utils";
 import { scheduledMessageCondition } from "@/lib/email/scheduled";
 import { selectInBatches } from "@/lib/db-params";
+import { SENT_FOLDER_STATUSES } from "@/lib/messages/sent-folder";
+import { loadSendErrors } from "@/lib/email/send-errors";
 import { getMessageListColumns, loadConversationPage } from "./utils";
 import type { ListMessage } from "./types";
 import { getOpenCounts } from "@/lib/tracking/open-tracking";
@@ -81,7 +83,9 @@ export async function GET(request: Request) {
 	if (folderId) {
 		conditions.push(eq(messages.folderId, folderId));
 	}
-	if (status) {
+	if (status === "sent") {
+		conditions.push(inArray(messages.status, [...SENT_FOLDER_STATUSES]));
+	} else if (status) {
 		conditions.push(eq(messages.status, status));
 	}
 	// Composer templates are stored as messages but never listed.
@@ -183,7 +187,7 @@ export async function GET(request: Request) {
 			? inArray(messages.mailboxId, accessibleMailboxIds)
 			: eq(messages.userId, user.id);
 	// These enrichments depend only on the selected page, not on each other.
-	const [countRows, jobs, openCounts, noteSummaries, contactMaps, attachmentRows] = await Promise.all([
+	const [countRows, jobs, sendErrors, openCounts, noteSummaries, contactMaps, attachmentRows] = await Promise.all([
 		threadIds.length > 0
 			? selectInBatches(threadIds, (batch) => db
 				.select({
@@ -201,6 +205,7 @@ export async function GET(request: Request) {
 				.from(outboundJobs)
 				.where(and(inArray(outboundJobs.messageId, batch), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt))))
 			: [],
+		loadSendErrors(db, rows.filter((row) => row.status === "failed").map((row) => row.id)),
 		getOpenCounts(env, rows.filter((row) => row.direction === "outbound").map((row) => row.id)),
 		// Optional: a database without the notes migration has no notes to show.
 		summarizeNotesForRows(db, rows).catch((error) => {
@@ -257,6 +262,7 @@ export async function GET(request: Request) {
 			snippet: message.snippet,
 			...(scheduledAtByMessageId.has(message.id) ? { scheduledAt: scheduledAtByMessageId.get(message.id) } : {}),
 			...((threadMessageIds.get(message.threadId ?? message.id) ?? [message.id]).some((id) => inviteMessageIds.has(id)) ? { hasInvite: true } : {}),
+			...(message.status === "failed" ? { sendError: sendErrors.get(message.id) ?? null } : {}),
 			...(openCounts.has(message.id) ? { openCount: openCounts.get(message.id) } : {}),
 			...(noteSummaries.has(message.id) ? { noteCount: noteSummaries.get(message.id)!.count, notePreview: noteSummaries.get(message.id)!.preview } : {}),
 			fromContactName:

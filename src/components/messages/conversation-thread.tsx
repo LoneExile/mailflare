@@ -17,6 +17,8 @@ import { ThreadMessageActions } from "./thread-message-actions";
 import { MessageDetailsPopover } from "./message-details-panel";
 import { SenderCheckBadge, SenderCheckNotice } from "./sender-check-notice";
 import { MessageOpenStatus } from "./message-open-status";
+import { SendFailedBanner } from "./send-failed-banner";
+import { Badge } from "@/design-system";
 import { MessageFollowUpStatus } from "@/components/follow-ups/message-follow-up-status";
 import {
 	getConversationRecipients,
@@ -259,6 +261,7 @@ export function ConversationMessageCard({
 						starOnly={!expanded}
 					/>
 				</div>
+				<SendFailedBanner message={message} />
 				{expanded && (
 					<SenderCheckNotice
 						message={message}

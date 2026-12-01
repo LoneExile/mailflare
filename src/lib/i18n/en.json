@@ -3166,5 +3166,9 @@
 	"mtasts.block.published": "An MTA-STS policy is published for this domain. Turn MTA-STS off (Deliverability, MTA-STS tab) and wait until the removal period ends before deleting the domain.",
 	"mtasts.block.tlsRpt": "TLS reports are on for this domain. Turn them off (Deliverability, TLS reports tab) and remove its _smtp._tls record before deleting the domain.",
 	"mtasts.loadFailed": "Could not load MTA-STS data.",
-	"domains.forceRemove": "Force remove"
+	"domains.forceRemove": "Force remove",
+	"sendFailed.notSent": "Not sent",
+	"sendFailed.resend": "Resend",
+	"sendFailed.resending": "Resending…",
+	"sendFailed.resendFailed": "Could not resend this message"
 }

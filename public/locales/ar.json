@@ -3250,5 +3250,9 @@
 	"mcp.settings.edit": "تعديل",
 	"mcp.settings.editTitle": "تعديل {name}",
 	"mcp.settings.saveChanges": "حفظ التغييرات",
-	"mcp.settings.keepSecret": "اتركه فارغًا للإبقاء على الرمز المحفوظ."
+	"mcp.settings.keepSecret": "اتركه فارغًا للإبقاء على الرمز المحفوظ.",
+	"sendFailed.notSent": "لم يتم الإرسال",
+	"sendFailed.resend": "إعادة الإرسال",
+	"sendFailed.resending": "جارٍ إعادة الإرسال…",
+	"sendFailed.resendFailed": "تعذّرت إعادة إرسال هذه الرسالة"
 }

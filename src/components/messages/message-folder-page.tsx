@@ -8,6 +8,7 @@ import type { MouseEvent } from "react";
 import { Archive, Calendar04, ChevronLeft, ChevronRight, ListFilter, Mail, MailOpen, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/design-system";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useMailSearch } from "@/components/mail-search/mail-search-context";
@@ -249,6 +250,7 @@ function MessageListRowComponent({
 								<span className="ml-2 text-xs font-normal text-neutral-500">{message.threadCount}</span>
 							)}
 							<NoteBadge count={message.noteCount} className="ml-2" />
+							{message.status === "failed" && <Badge variant="warning" title={message.sendError ?? undefined} className="ml-2">{t("sendFailed.notSent")}</Badge>}
 							{promotionChip}
 						</span>
 						<span className={clsx(unread ? "font-medium" : "text-neutral-500", "shrink-0 text-[11px]", "flex flex-row items-center gap-2")}>
@@ -364,6 +366,7 @@ function MessageListRowComponent({
 				className={`min-w-[96px] whitespace-nowrap text-right text-xs group-hover:opacity-0 ${unread ? "font-semibold text-neutral-800" : "text-neutral-500"
 					}`}
 			>
+				{message.status === "failed" && <Badge variant="warning" title={message.sendError ?? undefined} className="mr-2">{t("sendFailed.notSent")}</Badge>}
 				<OpenedIndicator count={message.openCount} />
 				{message.hasInvite && <Calendar04 role="img" aria-label={t("list.hasInvite")} className="mr-1 inline-block h-3.5 w-3.5 align-text-bottom" />}
 				{message.scheduledAt ? formatScheduledSendTime(message.scheduledAt, t) : formatMessageListTimestamp(message.createdAt, todayKey)}

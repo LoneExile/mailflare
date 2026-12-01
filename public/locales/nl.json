@@ -3166,5 +3166,9 @@
 	"agent.action.add_note": "Notitie toevoegen",
 	"agent.action.approve": "Goedkeuren",
 	"agent.action.waiting": "Wacht op jou",
-	"agent.action.finishUnsubscribe": "Open de pagina van de afzender om het afmelden te voltooien"
+	"agent.action.finishUnsubscribe": "Open de pagina van de afzender om het afmelden te voltooien",
+	"sendFailed.notSent": "Niet verzonden",
+	"sendFailed.resend": "Opnieuw verzenden",
+	"sendFailed.resending": "Opnieuw verzenden…",
+	"sendFailed.resendFailed": "Dit bericht kon niet opnieuw worden verzonden"
 }

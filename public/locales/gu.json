@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "ફેરફાર",
 	"mcp.settings.editTitle": "{name} માં ફેરફાર",
 	"mcp.settings.saveChanges": "ફેરફારો સાચવો",
-	"mcp.settings.keepSecret": "સાચવેલું ટોકન રાખવા ખાલી છોડો."
+	"mcp.settings.keepSecret": "સાચવેલું ટોકન રાખવા ખાલી છોડો.",
+	"sendFailed.notSent": "મોકલાયો નથી",
+	"sendFailed.resend": "ફરી મોકલો",
+	"sendFailed.resending": "ફરી મોકલી રહ્યા છીએ…",
+	"sendFailed.resendFailed": "આ સંદેશ ફરી મોકલી શકાયો નથી"
 }

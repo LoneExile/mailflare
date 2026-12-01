@@ -26,6 +26,7 @@ import { ConversationNotes } from "@/components/messages/conversation-notes";
 import { ConversationNotesProvider } from "@/components/messages/conversation-notes-context";
 import { MessageDetailNavigation } from "@/components/messages/message-detail-navigation";
 import { MessageReadingHeaderButton } from "@/components/messages/message-reading-header-button";
+import { Badge } from "@/design-system";
 import { ScheduledSendBanner } from "@/components/messages/scheduled-send-banner";
 import { formatScheduledSendTime } from "@/components/messages/scheduled-send-utils";
 import { QuotedEmailToggle } from "@/components/messages/quoted-email-toggle";
@@ -357,6 +358,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
     <div ref={scrollRef} onScroll={handleScroll} className="h-full overflow-y-auto overscroll-contain scrollbar-gutter-stable flex-1 min-h-0">
       <h1 className={clsx("sm:pl-[var(--reader-indent,30px)] px-4 pb-2 pt-2 text-2xl text-neutral-900 sm:pr-6")} title={message.subject ?? t("list.noSubject")}>
         {message.subject ?? t("list.noSubject")}
+        {message.status === "failed" && <Badge variant="warning" title={message.sendError ?? undefined} className="ml-3 align-middle">{t("sendFailed.notSent")}</Badge>}
       </h1>
       <MessageInviteCard key={message.id} messageId={message.id} hasCalendarAttachment={!!findInviteAttachment(attachments)} className={clsx("sm:ml-[var(--reader-indent,30px)] mx-4 mb-3 sm:mr-6")} />
       <ConversationNotes

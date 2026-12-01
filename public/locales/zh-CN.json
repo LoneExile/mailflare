@@ -3143,5 +3143,9 @@
 	"mcp.settings.edit": "编辑",
 	"mcp.settings.editTitle": "编辑 {name}",
 	"mcp.settings.saveChanges": "保存更改",
-	"mcp.settings.keepSecret": "留空则保留已保存的令牌。"
+	"mcp.settings.keepSecret": "留空则保留已保存的令牌。",
+	"sendFailed.notSent": "未发送",
+	"sendFailed.resend": "重新发送",
+	"sendFailed.resending": "正在重新发送…",
+	"sendFailed.resendFailed": "无法重新发送此邮件"
 }

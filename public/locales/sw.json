@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "Hariri",
 	"mcp.settings.editTitle": "Hariri {name}",
 	"mcp.settings.saveChanges": "Hifadhi mabadiliko",
-	"mcp.settings.keepSecret": "Acha tupu ili kubaki na tokeni iliyohifadhiwa."
+	"mcp.settings.keepSecret": "Acha tupu ili kubaki na tokeni iliyohifadhiwa.",
+	"sendFailed.notSent": "Haikutumwa",
+	"sendFailed.resend": "Tuma tena",
+	"sendFailed.resending": "Inatuma tena…",
+	"sendFailed.resendFailed": "Imeshindwa kutuma tena ujumbe huu"
 }

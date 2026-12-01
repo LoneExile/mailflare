@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "සංස්කරණය",
 	"mcp.settings.editTitle": "{name} සංස්කරණය",
 	"mcp.settings.saveChanges": "වෙනස්කම් සුරකින්න",
-	"mcp.settings.keepSecret": "සුරැකි ටෝකනය තබා ගැනීමට හිස්ව තබන්න."
+	"mcp.settings.keepSecret": "සුරැකි ටෝකනය තබා ගැනීමට හිස්ව තබන්න.",
+	"sendFailed.notSent": "යවා නැත",
+	"sendFailed.resend": "නැවත යවන්න",
+	"sendFailed.resending": "නැවත යවමින්…",
+	"sendFailed.resendFailed": "මෙම පණිවිඩය නැවත යැවීමට නොහැකි විය"
 }

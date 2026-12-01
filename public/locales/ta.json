@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "திருத்து",
 	"mcp.settings.editTitle": "{name} ஐத் திருத்து",
 	"mcp.settings.saveChanges": "மாற்றங்களைச் சேமி",
-	"mcp.settings.keepSecret": "சேமித்த டோக்கனை வைத்திருக்க வெறுமையாக விடவும்."
+	"mcp.settings.keepSecret": "சேமித்த டோக்கனை வைத்திருக்க வெறுமையாக விடவும்.",
+	"sendFailed.notSent": "அனுப்பப்படவில்லை",
+	"sendFailed.resend": "மீண்டும் அனுப்பு",
+	"sendFailed.resending": "மீண்டும் அனுப்புகிறது…",
+	"sendFailed.resendFailed": "இந்த செய்தியை மீண்டும் அனுப்ப முடியவில்லை"
 }

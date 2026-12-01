@@ -1,4 +1,5 @@
 import type { MessageFolder } from "@/hooks/types";
+import { isSentFolderStatus } from "./sent-folder";
 import type { MessageStateSnapshot } from "./actions/types";
 
 /** The fields that decide which folder lists still contain a message. */
@@ -51,7 +52,7 @@ export function messageMatchesFolder(
 			&& state.folderId == null
 			&& snoozedAt(state.snoozedUntil, now);
 	}
-	if (folder === "sent") return state.status === "sent";
+	if (folder === "sent") return isSentFolderStatus(state.status);
 	if (folder === "scheduled") return state.status === "queued";
 	if (folder === "drafts") return state.status === "draft";
 	return state.status === folder;

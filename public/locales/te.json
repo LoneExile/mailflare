@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "సవరించు",
 	"mcp.settings.editTitle": "{name} సవరించు",
 	"mcp.settings.saveChanges": "మార్పులు సేవ్ చేయి",
-	"mcp.settings.keepSecret": "సేవ్ చేసిన టోకెన్ ఉంచడానికి ఖాళీగా వదలండి."
+	"mcp.settings.keepSecret": "సేవ్ చేసిన టోకెన్ ఉంచడానికి ఖాళీగా వదలండి.",
+	"sendFailed.notSent": "పంపబడలేదు",
+	"sendFailed.resend": "మళ్లీ పంపండి",
+	"sendFailed.resending": "మళ్లీ పంపుతోంది…",
+	"sendFailed.resendFailed": "ఈ సందేశాన్ని మళ్లీ పంపడం సాధ్యపడలేదు"
 }

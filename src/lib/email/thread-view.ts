@@ -4,6 +4,7 @@ import { messageAttachments, messages } from "@/db/schema";
 import { getContactCardMap } from "@/lib/contacts/service";
 import { getPartyDisplayName } from "@/lib/contacts/utils";
 import { getFirstEmailAddressEntry, normalizeEmailAddress } from "@/lib/email/address";
+import { loadSendErrors } from "@/lib/email/send-errors";
 import { draftsVisibleTo, isOthersDraft } from "@/lib/email/draft-access";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import type { SessionUser } from "@/lib/auth/types";
@@ -53,13 +54,14 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 
 	const ids = rows.map((row) => row.id);
 	const attachmentQuery = ids.length ? listThreadAttachments(db, ids) : null;
-	const [attachmentRows, contactMap] = await Promise.all([
+	const [attachmentRows, contactMap, sendErrors] = await Promise.all([
 		attachmentQuery ?? Promise.resolve([]),
 		getContactCardMap(
 			env,
 			message.userId,
 			rows.flatMap((row) => [row.fromAddr, getFirstEmailAddressEntry(row.toAddr)]),
 		),
+		loadSendErrors(db, rows.filter((row) => row.status === "failed").map((row) => row.id)),
 	]);
 	const attachmentsByMessage = new Map<string, typeof attachmentRows>();
 	for (const attachment of attachmentRows) {
@@ -81,6 +83,7 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 				fromContactHasAvatar: contact?.hasAvatar ?? false,
 				toContactName: getPartyDisplayName(firstTo, contactMap.get(normalizeEmailAddress(firstTo))),
 				attachments: attachmentsByMessage.get(row.id) ?? [],
+				sendError: row.status === "failed" ? sendErrors.get(row.id) ?? null : null,
 			};
 		}),
 	};

@@ -3143,5 +3143,9 @@
 	"mcp.settings.edit": "Edit",
 	"mcp.settings.editTitle": "Edit {name}",
 	"mcp.settings.saveChanges": "Simpan perubahan",
-	"mcp.settings.keepSecret": "Kosongkan untuk mempertahankan token tersimpan."
+	"mcp.settings.keepSecret": "Kosongkan untuk mempertahankan token tersimpan.",
+	"sendFailed.notSent": "Tidak terkirim",
+	"sendFailed.resend": "Kirim ulang",
+	"sendFailed.resending": "Mengirim ulang…",
+	"sendFailed.resendFailed": "Tidak dapat mengirim ulang pesan ini"
 }

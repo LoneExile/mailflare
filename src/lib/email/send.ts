@@ -330,6 +330,8 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			return;
 		}
 		const error = err instanceof Error ? err.message : "Send failed";
+		// Ids only: the provider text and addresses stay out of the log.
+		console.error("Send failed", { messageId, jobId, error });
 		await db.update(messages).set({ status: "failed" }).where(eq(messages.id, messageId));
 		await db
 			.update(outboundJobs)
@@ -454,6 +456,52 @@ export async function sendScheduledMessageNow(env: CloudflareEnv, messageId: str
 	delivery.attachments = await loadMessageAttachmentContents(env, messageId);
 	const claimed = await claimJob(db, job.id);
 	if (!claimed.length) return false;
+	await deliverEmail(env, delivery);
+	return true;
+}
+
+/**
+ * Sends a message the provider refused again. The failed job is claimed with one conditional
+ * update, so concurrent resends deliver once. Returns false when the message is not an
+ * outbound message in status `failed` with a failed job (sent, queued, or moved to Trash).
+ * Throws the provider's error when delivery fails again; the message then stays failed.
+ */
+export async function resendFailedMessage(env: CloudflareEnv, messageId: string): Promise<boolean> {
+	const db = getDb(env);
+	const [job] = await db
+		.select({ id: outboundJobs.id, payload: outboundJobs.payload })
+		.from(outboundJobs)
+		.innerJoin(messages, eq(messages.id, outboundJobs.messageId))
+		.where(and(
+			eq(outboundJobs.messageId, messageId),
+			eq(outboundJobs.status, "failed"),
+			eq(messages.direction, "outbound"),
+			eq(messages.status, "failed"),
+		))
+		.limit(1);
+	if (!job) return false;
+	const delivery = deliveryFromJob(job.id, messageId, job.payload);
+	// Load first: a failure here must leave the job failed so the user can resend again.
+	delivery.attachments = await loadMessageAttachmentContents(env, messageId);
+	const claimed = await db
+		.update(outboundJobs)
+		.set({ status: "sending", updatedAt: new Date() })
+		.where(and(eq(outboundJobs.id, job.id), eq(outboundJobs.status, "failed")))
+		.returning({ id: outboundJobs.id });
+	if (!claimed.length) return false;
+	const requeued = await db
+		.update(messages)
+		.set({ status: "queued" })
+		.where(and(eq(messages.id, messageId), eq(messages.status, "failed")))
+		.returning({ id: messages.id });
+	if (!requeued.length) {
+		// The message left `failed` (moved to Trash, say) after the check above: hand the job back and send nothing.
+		await db
+			.update(outboundJobs)
+			.set({ status: "failed", updatedAt: new Date() })
+			.where(and(eq(outboundJobs.id, job.id), eq(outboundJobs.status, "sending")));
+		return false;
+	}
 	await deliverEmail(env, delivery);
 	return true;
 }

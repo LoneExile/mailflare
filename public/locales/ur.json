@@ -3166,5 +3166,9 @@
 	"mcp.settings.edit": "ترمیم",
 	"mcp.settings.editTitle": "{name} میں ترمیم",
 	"mcp.settings.saveChanges": "تبدیلیاں محفوظ کریں",
-	"mcp.settings.keepSecret": "محفوظ ٹوکن برقرار رکھنے کے لیے خالی چھوڑیں۔"
+	"mcp.settings.keepSecret": "محفوظ ٹوکن برقرار رکھنے کے لیے خالی چھوڑیں۔",
+	"sendFailed.notSent": "بھیجا نہیں گیا",
+	"sendFailed.resend": "دوبارہ بھیجیں",
+	"sendFailed.resending": "دوبارہ بھیجا جا رہا ہے…",
+	"sendFailed.resendFailed": "یہ پیغام دوبارہ نہیں بھیجا جا سکا"
 }
