@@ -8,6 +8,7 @@ import { getDb } from "@/db";
 import { messages } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
+import { SENT_FOLDER_STATUSES } from "@/lib/messages/sent-folder";
 import { categoryScopeCondition } from "@/lib/promotions/settings";
 import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@/lib/mailboxes/access";
 import type { MessageFolder } from "@/hooks/types";
@@ -74,7 +75,7 @@ export async function GET(request: Request) {
 		conditions.push(gt(messages.snoozedUntil, new Date()));
 	} else if (folder === "sent") {
 		conditions.push(eq(messages.direction, "outbound"));
-		conditions.push(eq(messages.status, "sent"));
+		conditions.push(inArray(messages.status, [...SENT_FOLDER_STATUSES]));
 	} else if (folder === "scheduled") {
 		conditions.push(scheduledMessageCondition(db));
 	} else {
