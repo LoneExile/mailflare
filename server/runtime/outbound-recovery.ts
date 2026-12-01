@@ -22,7 +22,7 @@ export async function recoverOutboundJobs(env: CloudflareEnv, now: Date): Promis
 		.select({ id: outboundJobs.id, messageId: outboundJobs.messageId, scheduledAt: outboundJobs.scheduledAt })
 		.from(outboundJobs)
 		.where(and(eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
-		.orderBy(asc(outboundJobs.createdAt))
+		.orderBy(asc(outboundJobs.scheduledAt))
 		.limit(PAGE_SIZE);
 	let requeued = 0;
 	for (const job of scheduled) {

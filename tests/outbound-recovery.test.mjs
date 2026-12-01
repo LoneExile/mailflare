@@ -93,12 +93,13 @@ test("a sending job older than 15 min becomes failed with the restart text and i
 	const { env, seed, jobRow, messageStatus } = await createFixture(t);
 	seed("old", { job: "sending", updated: -15 * MIN - 1 });
 	seed("edge", { job: "sending", updated: -15 * MIN + 1 });
+	seed("exact", { job: "sending", updated: -15 * MIN });
 	seed("fresh", { job: "sending", updated: -1 * MIN });
 	const result = await recoverOutboundJobs(env, NOW);
 	assert.deepEqual(result, { requeued: 0, interrupted: 1 });
 	assert.deepEqual(jobRow("old"), { status: "failed", error: INTERRUPTED_SEND_ERROR });
 	assert.equal(messageStatus("old"), "failed");
-	for (const name of ["edge", "fresh"]) {
+	for (const name of ["edge", "exact", "fresh"]) {
 		assert.equal(jobRow(name).status, "sending");
 		assert.equal(jobRow(name).error, null);
 		assert.equal(messageStatus(name), "queued");
@@ -143,10 +144,14 @@ test("at most 200 jobs per set are handled in one call", async (t) => {
 	const { env, state, seed, raw } = await createFixture(t);
 	for (let i = 0; i < 205; i++) seed(`s${i}`, { job: "sending", updated: -20 * MIN });
 	for (let i = 0; i < 205; i++) seed(`p${i}`, { job: "queued", updated: -20 * MIN });
-	for (let i = 0; i < 205; i++) seed(`q${i}`, { job: "queued", scheduled: MIN, updated: -MIN });
+	for (let i = 0; i < 205; i++) seed(`q${i}`, { job: "queued", scheduled: (300 - i) * MIN, updated: -MIN });
 	const result = await recoverOutboundJobs(env, NOW);
 	assert.deepEqual(result, { requeued: 200, interrupted: 400 });
 	assert.equal(state.queued.length, 200);
+	// Soonest-due first: q204 is the soonest and was created last; q0..q4 are the latest due.
+	const ids = new Set(state.queued.map((q) => q.message.jobId));
+	assert.ok(ids.has("job-q204"));
+	assert.ok(["q0", "q1", "q2", "q3", "q4"].every((n) => !ids.has(`job-${n}`)));
 	assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM outbound_jobs WHERE status = 'sending'").get().n, 5);
 	assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM outbound_jobs WHERE status = 'failed'").get().n, 400);
 	// A second call picks up the remainder.
