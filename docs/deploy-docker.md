@@ -181,6 +181,7 @@ Migrations run at startup. If one fails, the container exits; see the logs. To r
 | `SMTP_TLS_KEY`, `SMTP_TLS_CERT` | unset | STARTTLS certificate |
 | `SMTP_URL` | unset | Outgoing relay |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` | `false` trusts self-signed relay certificates |
+| `INBOUND_REDRIVE_MAX_AGE_HOURS` | `20` | Hours an unprocessed inbound message stays eligible for re-processing after a restart; keep it below 24, the daily raw-mail sweep. |
 | `CF_ACCOUNT_ID`, `CF_TOKEN` | unset | Cloudflare sending, and DNS setup if the token allows |
 | `RESEND_API_KEY` | unset | Resend key; overrides one saved in the app |
 | `RESEND_BASE_URL` | `https://api.resend.com` | Use a Resend-compatible service |

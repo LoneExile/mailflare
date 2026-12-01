@@ -20,6 +20,7 @@ import { isRealtimeOriginAllowed } from "./runtime/realtime-origin";
 import { serveFetch } from "./runtime/fetch-adapter";
 import { installPublicFetch } from "./runtime/public-fetch";
 import { applyMigrations } from "./runtime/migrate";
+import { parseRedriveMaxAgeHours, startInboundRedrive } from "./runtime/inbound-redrive";
 import { startScheduler } from "./runtime/scheduler";
 import { startSmtpListener } from "./runtime/smtp";
 
@@ -143,9 +144,11 @@ async function main() {
 		});
 	}
 	const stopScheduler = startScheduler(env);
+	const stopRedrive = startInboundRedrive(env, { maxAgeHours: parseRedriveMaxAgeHours(process.env.INBOUND_REDRIVE_MAX_AGE_HOURS) });
 
 	const shutdown = () => {
 		stopScheduler();
+		stopRedrive();
 		runtime.inboundQueue.stop();
 		runtime.outboundQueue.stop();
 		runtime.agentQueue.stop();

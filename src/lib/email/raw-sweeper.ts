@@ -28,19 +28,21 @@ const STALE_PREFIXES: Array<{ prefix: string; maxAgeMs: number }> = [
 /** D1 allows 100 bound parameters per statement. */
 const LOOKUP_BATCH = 50;
 
-/**
- * Deletes raw MIME under `inbound/` that no stored message refers to and that is old enough
- * that its queue message is long finished. This catches what the early-return cleanup in
- * `processInboundMessage` cannot: messages dropped after their final failed retry and
- * mail accepted for addresses that never resolved to a mailbox. Afterwards it removes stale relay/SNS dedupe objects and old JMAP uploads.
- */
-export async function sweepOrphanedRawMail(env: CloudflareEnv, now = new Date()): Promise<number> {
+export type InboundAgeWindow = { now: Date; minAgeMs: number; maxAgeMs?: number };
+
+/** Keys under `inbound/` older than `minAgeMs` (and not older than `maxAgeMs`) that no `messages.raw_r2_key` references, one non-empty array per bucket page. Paging limits unchanged: 100 per page, 20 pages, 50 keys per lookup. */
+export async function* unreferencedInboundKeys(env: CloudflareEnv, window: InboundAgeWindow): AsyncGenerator<string[]> {
 	const db = getDb(env);
-	let removed = 0;
+	const { now, minAgeMs, maxAgeMs } = window;
 	let cursor: string | undefined;
 	for (let page = 0; page < MAX_PAGES; page += 1) {
 		const listing = await env.BUCKET.list({ prefix: PREFIX, cursor, limit: PAGE });
-		const old = listing.objects.filter((object) => now.getTime() - object.uploaded.getTime() > MIN_AGE_MS).map((object) => object.key);
+		const old = listing.objects
+			.filter((object) => {
+				const age = now.getTime() - object.uploaded.getTime();
+				return age > minAgeMs && (maxAgeMs === undefined || age <= maxAgeMs);
+			})
+			.map((object) => object.key);
 		const orphans: string[] = [];
 		for (let index = 0; index < old.length; index += LOOKUP_BATCH) {
 			const batch = old.slice(index, index + LOOKUP_BATCH);
@@ -48,12 +50,23 @@ export async function sweepOrphanedRawMail(env: CloudflareEnv, now = new Date())
 			const kept = new Set(referenced.map((row) => row.key));
 			orphans.push(...batch.filter((key) => !kept.has(key)));
 		}
-		if (orphans.length) {
-			await env.BUCKET.delete(orphans);
-			removed += orphans.length;
-		}
+		if (orphans.length) yield orphans;
 		if (!listing.truncated || !listing.cursor) break;
 		cursor = listing.cursor;
+	}
+}
+
+/**
+ * Deletes raw MIME under `inbound/` that no stored message refers to and that is old enough
+ * that its queue message is long finished. This catches what the early-return cleanup in
+ * `processInboundMessage` cannot: messages dropped after their final failed retry and
+ * mail accepted for addresses that never resolved to a mailbox. Afterwards it removes stale relay/SNS dedupe objects and old JMAP uploads.
+ */
+export async function sweepOrphanedRawMail(env: CloudflareEnv, now = new Date()): Promise<number> {
+	let removed = 0;
+	for await (const orphans of unreferencedInboundKeys(env, { now, minAgeMs: MIN_AGE_MS })) {
+		await env.BUCKET.delete(orphans);
+		removed += orphans.length;
 	}
 	// After the main sweep, so a backlog under these prefixes cannot use up its request budget.
 	for (const { prefix, maxAgeMs } of STALE_PREFIXES) {
