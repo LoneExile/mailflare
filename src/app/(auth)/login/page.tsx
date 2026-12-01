@@ -26,7 +26,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 		<AuthGuard mode="public" allowAuthenticated={adding}>
 			<LoginClient
 				adding={adding}
-				oidcLabel={getOidcConfig(env)?.label ?? null}
+				// Not while adding an account: the callback returns to the fixed /login, which a signed-in browser leaves for /inbox.
+				oidcLabel={adding ? null : getOidcConfig(env)?.label ?? null}
 				passwordLogin={isPasswordLoginEnabled(env)}
 				oidcFailed={params.error === "oidc"}
 			/>

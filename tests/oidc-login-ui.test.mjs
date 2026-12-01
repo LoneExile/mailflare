@@ -118,10 +118,10 @@ test("with password login off the password form is gone and the passkey button s
 
 test("a ticket in the URL fragment is redeemed once, the fragment is removed first, and the user is sent on", async (t) => {
 	reset();
-	window.location.hash = "#oidc=oit_abc";
+	window.location.hash = "#oidc=oit_abcdefgh";
 	const { LoginClient } = await loadComponent("src/app/(auth)/login/login-client.tsx", stubs);
 	await mount(t, createElement(StrictMode, null, createElement(LoginClient, { oidcLabel: "Acme ID" })));
-	assert.deepEqual(globalThis.__tickets, ["oit_abc"], "one request in StrictMode");
+	assert.deepEqual(globalThis.__tickets, ["oit_abcdefgh"], "one request in StrictMode");
 	assert.deepEqual(globalThis.__hashAtRequest, [""], "the fragment was already gone when the request was made");
 	assert.equal(window.location.hash, "");
 	assert.equal(window.location.pathname + window.location.search, "/login");
@@ -142,10 +142,11 @@ test("StrictMode's second effect makes no second request even while the fragment
 
 test("a failed redemption shows the translated error and does not navigate", async (t) => {
 	reset();
-	window.location.hash = "#oidc=oit_bad";
+	window.location.hash = "#oidc=oit_badticket";
 	globalThis.__ticketResult = { ok: false, data: { code: "oidc_failed" } };
 	const { LoginClient } = await loadComponent("src/app/(auth)/login/login-client.tsx", stubsReal);
 	const container = await mount(t, createElement(LoginClient, { oidcLabel: "Acme ID" }));
+	assert.deepEqual(globalThis.__tickets, ["oit_badticket"], "the ticket was sent");
 	const alert = container.querySelector('[role="alert"]');
 	assert.ok(alert, "an alert is shown");
 	assert.equal(alert.textContent, en["authError.oidcFailed"]);
@@ -161,6 +162,75 @@ test("?error=oidc shows the same error", async (t) => {
 	assert.deepEqual(globalThis.__tickets, [], "no ticket was redeemed");
 	const quiet = await mount(t, createElement(LoginClient, { oidcLabel: "Acme ID" }));
 	assert.equal(quiet.querySelector('[role="alert"]'), null);
+});
+
+// A failing assert.equal on a DOM node makes node:assert inspect the whole JSDOM graph (out of memory),
+// so the cases below compare text instead.
+test("single sign-on on: a fragment that is not a ticket leaves the address bar, sends nothing and shows the failure", async (t) => {
+	const { LoginClient } = await loadComponent("src/app/(auth)/login/login-client.tsx", stubsReal);
+	for (const hash of ["#oidc=%E0%A4%A", "#oidc=", "#oidc=oit_abc", "#oidc=oit%20abcdefgh", `#oidc=${"a".repeat(201)}`]) {
+		reset();
+		window.location.hash = hash;
+		const container = await mount(t, createElement(LoginClient, { oidcLabel: "Acme ID" }));
+		assert.ok(container.querySelector("input[name=email]"), `${hash}: the page renders`);
+		assert.equal(window.location.hash, "", `${hash}: the fragment was removed`);
+		assert.deepEqual(globalThis.__tickets, [], `${hash}: no request`);
+		assert.equal(container.querySelector('[role="alert"]')?.textContent, en["authError.oidcFailed"], `${hash}: the failure is shown`);
+	}
+});
+
+test("single sign-on off: a malformed oidc fragment leaves the page as it is", async (t) => {
+	reset();
+	window.location.hash = "#oidc=%E0%A4%A";
+	const { LoginClient } = await loadComponent("src/app/(auth)/login/login-client.tsx", stubsReal);
+	const container = await mount(t, createElement(LoginClient, {}));
+	assert.ok(container.querySelector("input[name=email]"), "the page renders normally");
+	assert.equal(container.querySelector('[role="alert"]')?.textContent ?? null, null);
+	assert.deepEqual(globalThis.__tickets, []);
+	assert.equal(window.location.hash, "#oidc=%E0%A4%A", "the fragment is left alone");
+});
+
+test("single sign-on off: a well-formed ticket in the fragment is not redeemed", async (t) => {
+	reset();
+	window.location.hash = "#oidc=oit_abcdefgh";
+	const { LoginClient } = await loadComponent("src/app/(auth)/login/login-client.tsx", stubsReal);
+	const container = await mount(t, createElement(LoginClient, { oidcLabel: null }));
+	assert.deepEqual(globalThis.__tickets, [], "no request");
+	assert.equal(container.querySelector('[role="alert"]')?.textContent ?? null, null, "no error");
+	assert.equal(window.location.hash, "#oidc=oit_abcdefgh", "the fragment is left alone");
+});
+
+test("single sign-on off: ?error=oidc shows nothing", async (t) => {
+	reset();
+	const { LoginClient } = await loadComponent("src/app/(auth)/login/login-client.tsx", stubsReal);
+	const container = await mount(t, createElement(LoginClient, { oidcLabel: null, oidcFailed: true }));
+	assert.equal(container.querySelector('[role="alert"]')?.textContent ?? null, null);
+});
+
+// The page itself, with single sign-on configured: a signed-in user on /login?add=1 gets the add-account screen.
+const pageStubs = {
+	...stubs,
+	"next/navigation": `${stubs["next/navigation"]}
+export function redirect(url) { throw new Error("redirect " + url); }`,
+	"next/headers": `export async function cookies() { return { get: (name) => (name === "ep_session" && globalThis.__sessionCookie ? { value: globalThis.__sessionCookie } : undefined) }; }`,
+	"@/components/auth/auth-guard": `export function AuthGuard({ children }) { return children; }`,
+	"@/lib/auth/setup": `export async function hasAdminAccount() { return true; }`,
+	"@/lib/auth/session": `export const SESSION_COOKIE = "ep_session"; export async function getUserFromSession(env, token) { return token ? { id: "u1", disabled: false } : null; }`,
+	"@/lib/cloudflare": `export function getEnv() { return { OIDC_ISSUER: "https://idp.test/realms/x", OIDC_CLIENT_ID: "mailflare", OIDC_CLIENT_SECRET: "stub-secret", OIDC_LABEL: "Acme ID" }; }`,
+	"../auth-metadata": `export function authPageMetadata() { return {}; }`,
+};
+
+test("the add-account screen offers no single sign-on button; the sign-in screen does", async (t) => {
+	reset();
+	t.after(() => { globalThis.__sessionCookie = undefined; });
+	const { default: LoginPage } = await loadComponent("src/app/(auth)/login/page.tsx", pageStubs);
+	globalThis.__sessionCookie = "session-1";
+	const adding = await mount(t, await LoginPage({ searchParams: Promise.resolve({ add: "1" }) }));
+	assert.ok(adding.textContent.includes("auth.addAnother"), "the add-account screen is shown");
+	assert.equal(adding.querySelector('a[href="/api/auth/oidc/start"]')?.textContent ?? null, null);
+	globalThis.__sessionCookie = undefined;
+	const signIn = await mount(t, await LoginPage({ searchParams: Promise.resolve({}) }));
+	assert.ok(signIn.querySelector('a[href="/api/auth/oidc/start"]'), "control: the sign-in screen offers it");
 });
 
 const utilsStubs = {

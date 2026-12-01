@@ -28,7 +28,9 @@ import {
 	submitOidcTicket,
 } from "./utils";
 
-const OIDC_TICKET_PATTERN = /(?:^#|&)oidc=([^&]+)/;
+const OIDC_FRAGMENT_PATTERN = /(?:^#|&)oidc=([^&]*)/;
+// What the callback issues: "oit_" and a URL-safe nanoid, within the 8 to 200 characters /complete accepts.
+const OIDC_TICKET_PATTERN = /^[A-Za-z0-9_-]{8,200}$/;
 
 export function LoginClient({
   adding = false,
@@ -43,7 +45,9 @@ export function LoginClient({
 }) {
   const { t } = useLanguage();
   const router = useRouter();
-  const [error, setError] = useState<string | null>(() => (oidcFailed ? authErrorText("oidc_failed", t, "auth.loginFailed") : null));
+  const [error, setError] = useState<string | null>(() =>
+    oidcFailed && oidcLabel ? authErrorText("oidc_failed", t, "auth.loginFailed") : null,
+  );
   const [loading, setLoading] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Set once the password is accepted for an account with a second factor.
@@ -59,15 +63,21 @@ export function LoginClient({
   }, [router]);
 
   // The single sign-on callback hands a one-time ticket over in the URL
-  // fragment. It leaves the address bar before anything else happens, and the
-  // ref keeps StrictMode's second effect from redeeming it twice.
+  // fragment. With single sign-on off the fragment means nothing and stays.
+  // Otherwise it leaves the address bar before its value is checked, a value
+  // that is not a ticket fails without a request, and the ref keeps
+  // StrictMode's second effect from redeeming it twice.
   useEffect(() => {
-    if (ticketRef.current) return;
-    const match = OIDC_TICKET_PATTERN.exec(window.location.hash);
+    if (!oidcLabel || ticketRef.current) return;
+    const match = OIDC_FRAGMENT_PATTERN.exec(window.location.hash);
     if (!match) return;
     ticketRef.current = true;
-    const ticket = decodeURIComponent(match[1]);
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    const ticket = match[1];
+    if (!OIDC_TICKET_PATTERN.test(ticket)) {
+      setError(authErrorText("oidc_failed", t, "auth.loginFailed"));
+      return;
+    }
     setLoading(true);
     void (async () => {
       try {
