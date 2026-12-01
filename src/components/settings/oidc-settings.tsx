@@ -42,6 +42,10 @@ export function OidcSettings() {
 
 	if (!status || !oidc) return null;
 	const label = oidc.label;
+	// A code without its own text falls back to "Could not unlink {label}.", so every text gets the label.
+	const unlinkErrorText = (code: unknown) => authErrorText(code, (key) => t(key, { label }), "oidc.unlinkFailed");
+	// Password sign-in off and no passkey: this link is the only way in, and no step-up could be offered.
+	const lastMethod = !status.passwordLoginEnabled && status.passkeys.length === 0;
 
 	async function authorized(token: string) {
 		setError(null);
@@ -61,30 +65,41 @@ export function OidcSettings() {
 			await refreshSecurityStatus(true);
 			setMessage("unlinked");
 		} catch (err) {
-			setError(authErrorText(err instanceof ClientRequestError ? err.code : undefined, t, "oidc.unlinkFailed"));
+			setError(unlinkErrorText(err instanceof ClientRequestError ? err.code : undefined));
 		}
 		setPending(null);
 	}
 
 	return (
-		<div id="oidc" className="scroll-mt-6 space-y-4 border-t border-neutral-100 pt-6">
+		<div id="oidc" className="scroll-mt-6 space-y-4 border-t border-line-subtle pt-6">
 			<div>
-				<h3 className="text-sm font-semibold text-neutral-900">{t("oidc.settingsTitle", { label })}</h3>
-				<p className="mt-1 text-sm text-neutral-500">{t("oidc.settingsDescription", { label })}</p>
+				<h3 className="text-sm font-semibold text-fg">{t("oidc.settingsTitle", { label })}</h3>
+				<p className="mt-1 text-sm text-fg-muted">{t("oidc.settingsDescription", { label })}</p>
 			</div>
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<p className="text-sm text-neutral-600">
+				<p className="text-sm text-fg-secondary">
 					{oidc.linked && oidc.linkedAt
 						? t("oidc.linkedSince", { date: new Date(oidc.linkedAt).toLocaleDateString() })
 						: t("oidc.notLinked")}
 				</p>
 				{oidc.linked ? (
-					<Button type="button" variant="outline" onClick={() => setPending("unlink")}>{t("oidc.unlink")}</Button>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => {
+							if (lastMethod) {
+								setMessage(null);
+								setError(unlinkErrorText("last_method"));
+							} else setPending("unlink");
+						}}
+					>
+						{t("oidc.unlink")}
+					</Button>
 				) : (
 					<Button type="button" onClick={() => setPending("link")}>{t("oidc.link", { label })}</Button>
 				)}
 			</div>
-			{message && <p role="status" className="text-sm text-neutral-500">{t(message === "linked" ? "oidc.linkedNotice" : "oidc.unlinkedNotice", { label })}</p>}
+			{message && <p role="status" className="text-sm text-fg-muted">{t(message === "linked" ? "oidc.linkedNotice" : "oidc.unlinkedNotice", { label })}</p>}
 			{error && <Alert tone="danger" role="alert">{error}</Alert>}
 			<StepUpDialog
 				open={!!pending}

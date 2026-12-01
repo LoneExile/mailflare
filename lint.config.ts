@@ -7,6 +7,7 @@ const designSystemMigrated = [
   "src/components/messages/message-source-dialog.tsx",
   "src/components/message-actions/message-actions.tsx",
   "src/components/messages/bulk-message-toolbar.tsx",
+  "src/components/settings/oidc-settings.tsx",
   "src/design-system/patterns/**"
 ];
 
