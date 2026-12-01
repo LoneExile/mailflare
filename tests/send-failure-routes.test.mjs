@@ -8,6 +8,7 @@ const mocks = {
 };
 const { app, newDatabase } = await loadApp("send-failure-routes", `
 	export * as list from "./src/app/api/messages/route.ts";
+	export * as detail from "./src/app/api/messages/[messageId]/route.ts";
 	export * as resend from "./src/app/api/messages/[messageId]/resend/route.ts";
 `, { mocks });
 
@@ -50,6 +51,16 @@ test("GET /api/messages?direction=outbound&status=sent lists a failed message wi
 	// Without a mailbox filter the delegate's accessible mailboxes still exclude mb-admin.
 	const all = await (await app.list.GET(get("/api/messages?direction=outbound&status=sent"))).json();
 	assert.deepEqual(all.messages.map((m) => m.id), ["f-team", "s-team"]);
+});
+
+test("GET /api/messages/<id> returns sendError for a failed outbound message with no thread, and none for a sent one", async (t) => {
+	await setup(t, "delegate");
+	const read = async (id) => (await app.detail.GET(get(`/api/messages/${id}`), { params: Promise.resolve({ messageId: id }) })).json();
+	const failed = await read("f-team");
+	assert.equal(failed.message.threadId ?? null, null);
+	assert.equal(failed.message.sendError, "550 5.7.1 refused");
+	const sent = await read("s-team");
+	assert.equal("sendError" in sent.message, false);
 });
 
 test("POST resend: 401 without a session, 403 for a cross-site request, 404 for another user's message, 403 without send access, 409 for a sent message, 200 for a failed one", async (t) => {

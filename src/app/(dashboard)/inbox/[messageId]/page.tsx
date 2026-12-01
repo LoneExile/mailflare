@@ -28,6 +28,7 @@ import { MessageDetailNavigation } from "@/components/messages/message-detail-na
 import { MessageReadingHeaderButton } from "@/components/messages/message-reading-header-button";
 import { Badge } from "@/design-system";
 import { ScheduledSendBanner } from "@/components/messages/scheduled-send-banner";
+import { SendFailedBanner } from "@/components/messages/send-failed-banner";
 import { formatScheduledSendTime } from "@/components/messages/scheduled-send-utils";
 import { QuotedEmailToggle } from "@/components/messages/quoted-email-toggle";
 import { ThreadMessageActions } from "@/components/messages/thread-message-actions";
@@ -474,6 +475,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
           />
 
           {scheduledAt && <div className="px-4 sm:px-0 sm:pl-[var(--reader-indent,30px)]"><ScheduledSendBanner messageId={message.id} scheduledAt={scheduledAt} onRescheduled={(next) => setData((current) => current ? { ...current, scheduledAt: next } : current)} /></div>}
+          {message.direction === "outbound" && message.status === "failed" && <div className="px-4 sm:px-0 sm:pl-[var(--reader-indent,30px)]"><SendFailedBanner message={message} /></div>}
           <div className="prose max-w-none px-4 text-neutral-900 sm:px-0 sm:pl-[var(--reader-indent,30px)]">
             {bodyError ? (
               <div role="alert" className="not-prose rounded-lg border border-neutral-200 bg-neutral-50 p-4">

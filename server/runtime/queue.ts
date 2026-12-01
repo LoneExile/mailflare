@@ -6,6 +6,11 @@
  * lost stays unprocessed in the blob store, and the raw-mail sweeper removes
  * unreferenced inbound files after 24 hours.
  */
+/**
+ * Outbound sends: `outbound-recovery.ts` queues scheduled and undo sends again 30 s
+ * after start. A plain or interrupted send becomes "Not sent" after 15 minutes and is
+ * never re-sent automatically, because it may already have been delivered.
+ */
 export type QueueConsumer = (body: unknown) => Promise<void>;
 
 type Pending = { body: unknown; attempts: number };

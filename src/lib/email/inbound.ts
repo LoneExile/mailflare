@@ -12,6 +12,7 @@ import { dispatchWebhooks } from "@/lib/email/webhooks";
 import { getMessageContactNames, upsertContactFromAddress } from "@/lib/contacts/service";
 import { getEmailAddress } from "@/lib/email/address";
 import { sendMailboxAutoReply } from "@/lib/email/auto-reply";
+import { loadSendErrors } from "@/lib/email/send-errors";
 import { isOthersDraft } from "@/lib/email/draft-access";
 import { recordDsnBounces } from "@/lib/deliverability/suppression";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
@@ -377,7 +378,7 @@ export async function getMessageWithBodyForUser(env: CloudflareEnv, user: Sessio
 	if (!message?.mailboxId || isOthersDraft(message, user.id)) return null;
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId);
 	if (!access?.canRead) return null;
-	const [scheduledJob, contactNames, attachments, unsubscribe] = await Promise.all([
+	const [scheduledJob, contactNames, attachments, unsubscribe, sendErrors] = await Promise.all([
 		message.direction === "outbound" && message.status === "queued"
 			? db
 				.select({ scheduledAt: outboundJobs.scheduledAt })
@@ -388,11 +389,13 @@ export async function getMessageWithBodyForUser(env: CloudflareEnv, user: Sessio
 		getMessageContactNames(env, message.userId, message.fromAddr, message.toAddr),
 		listMessageAttachments(env, messageId),
 		getUnsubscribeUrlFromRawR2Key(env, message.rawR2Key),
+		message.direction === "outbound" && message.status === "failed" ? loadSendErrors(db, [messageId]) : Promise.resolve(new Map<string, string>()),
 	]);
 	const { rawR2Key, textBody, htmlBody, ...header } = message;
 	void rawR2Key;
+	const sendError = sendErrors.get(messageId);
 	return {
-		message: { ...header, ...contactNames },
+		message: { ...header, ...contactNames, ...(sendError ? { sendError } : {}) },
 		body: { textBody: textBody ?? null, htmlBody: htmlBody ?? null },
 		attachments,
 		unsubscribeUrl: unsubscribe?.url ?? null,

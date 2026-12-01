@@ -89,6 +89,14 @@ test("a queued scheduled job is re-enqueued, and sent once even when send-now ra
 	assert.equal(jobRow("sent").status, "sent");
 });
 
+test("a scheduled job whose message was moved to Trash is not re-enqueued; a still-queued one is", async (t) => {
+	const { env, state, seed } = await createFixture(t);
+	seed("trashed", { job: "queued", scheduled: -5 * MIN, updated: -5 * MIN, message: "trash" });
+	seed("live", { job: "queued", scheduled: -5 * MIN, updated: -5 * MIN });
+	assert.deepEqual(await recoverOutboundJobs(env, NOW), { requeued: 1, interrupted: 0 });
+	assert.deepEqual(state.queued.map((q) => q.message.jobId), ["job-live"]);
+});
+
 test("a sending job older than 15 min becomes failed with the restart text and its message failed; a fresh one is untouched", async (t) => {
 	const { env, seed, jobRow, messageStatus } = await createFixture(t);
 	seed("old", { job: "sending", updated: -15 * MIN - 1 });
