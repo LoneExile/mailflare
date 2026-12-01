@@ -61,7 +61,10 @@ export async function GET(request: Request) {
 		}
 
 		// This request is the IdP's cross-site top-level GET: it carries the session cookie and no Authorization.
-		const user = await getCurrentUser(env, request);
+		// Only the cookie may authenticate it, so a Bearer token (which getCurrentUser would prefer) is dropped.
+		const cookieHeaders = new Headers(request.headers);
+		cookieHeaders.delete("Authorization");
+		const user = await getCurrentUser(env, new Request(request.url, { headers: cookieHeaders }));
 		if (!user || !attempt.userId || user.id !== attempt.userId) throw new Refused("session");
 		if ((await linkIdentity(env, { userId: user.id, issuer, subject })) === "conflict") throw new Refused("conflict");
 		await bumpSecurityVersion(getDb(env), user.id);
