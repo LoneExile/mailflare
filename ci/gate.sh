@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Error ratchet for the homelab fork (baseline of upstream 4bfd814 is red; see .gitlab-ci.yml).
+#   gate.sh tsc       npx tsc --noEmit: at most 3 errors, only in the two allowed files
+#   gate.sh lint      npm run lint: at most 8 errors (warnings are printed, not gated)
+#   gate.sh selftest  checks the gate itself against fixtures
+# GATE_FROM=<file> reads a saved output instead of running the tool.
+set -u
+
+TSC_MAX=3
+LINT_MAX_ERRORS=8
+TSC_ALLOWED=('src/app/(admin)/domains/DomainDnsDetails.tsx' 'src/lib/mcp/admin-tools.ts')
+
+output() { # $1 = command to run when GATE_FROM is unset
+  if [ -n "${GATE_FROM:-}" ]; then cat "$GATE_FROM"; else eval "$1" 2>&1; fi
+}
+
+gate_tsc() {
+  local out count=0 bad=0 line file ok a
+  out=$(output 'npx tsc --noEmit') || true
+  while IFS= read -r line; do
+    case "$line" in
+      *"): error TS"*) ;;
+      *) continue ;;
+    esac
+    count=$((count + 1))
+    file=$(printf '%s' "$line" | sed -E 's/\([0-9]+,[0-9]+\): error TS.*$//')
+    ok=0
+    for a in "${TSC_ALLOWED[@]}"; do [ "$file" = "$a" ] && ok=1; done
+    if [ "$ok" = 0 ]; then bad=$((bad + 1)); echo "tsc gate: error outside the allowed files: $line"; fi
+  done <<<"$out"
+  echo "tsc gate: $count errors (max $TSC_MAX), $bad outside the allowed files"
+  [ "$count" -le "$TSC_MAX" ] && [ "$bad" -eq 0 ]
+}
+
+gate_lint() {
+  local out summary w e
+  out=$(output 'npm run lint') || true
+  summary=$(printf '%s\n' "$out" | grep -E 'Found [0-9]+ warnings? and [0-9]+ errors?' | tail -1)
+  if [ -z "$summary" ]; then echo "lint gate: no 'Found <W> warnings and <E> errors' line in the output"; return 1; fi
+  w=$(printf '%s' "$summary" | sed -E 's/.*Found ([0-9]+) warnings? and ([0-9]+) errors?.*/\1/')
+  e=$(printf '%s' "$summary" | sed -E 's/.*Found ([0-9]+) warnings? and ([0-9]+) errors?.*/\2/')
+  echo "lint gate: $w warnings (not gated), $e errors (max $LINT_MAX_ERRORS)"
+  [ "$e" -le "$LINT_MAX_ERRORS" ]
+}
+
+selftest() {
+  local dir fails=0 base
+  dir=$(mktemp -d)
+  trap 'rm -rf "$dir"' RETURN
+  base="$dir/base"
+  cat >"$base" <<'EOF'
+src/app/(admin)/domains/DomainDnsDetails.tsx(156,123): error TS2345: Argument of type 'x' is not assignable to parameter of type 'y'.
+src/lib/mcp/admin-tools.ts(52,50): error TS2345: Argument of type 'x' is not assignable to parameter of type 'y'.
+src/lib/mcp/admin-tools.ts(53,49): error TS2345: Argument of type 'x' is not assignable to parameter of type 'y'.
+EOF
+  { cat "$base"; echo "src/lib/email/send.ts(1,1): error TS2345: extra."; } >"$dir/extra-file"
+  { cat "$base"; echo "src/lib/mcp/admin-tools.ts(54,1): error TS2345: extra."; } >"$dir/four-allowed"
+  printf 'Found 3126 warnings and 8 errors.\n' >"$dir/lint8"
+  printf 'Found 3126 warnings and 9 errors.\n' >"$dir/lint9"
+  printf 'nothing to see here\n' >"$dir/lint-none"
+
+  expect() { # name, expected exit (0|1), subcommand, fixture
+    local rc=0
+    GATE_FROM="$4" bash "$0" "$3" >/dev/null 2>&1 || rc=$?
+    if { [ "$2" = 0 ] && [ "$rc" -eq 0 ]; } || { [ "$2" = 1 ] && [ "$rc" -eq 1 ]; }; then
+      echo "ok   $1"
+    else
+      echo "FAIL $1 (exit $rc, wanted $2)"; fails=$((fails + 1))
+    fi
+  }
+  expect "tsc: the three baseline errors pass" 0 tsc "$base"
+  expect "tsc: one more error in src/lib/email/send.ts fails" 1 tsc "$dir/extra-file"
+  expect "tsc: four errors, all in allowed files, fail" 1 tsc "$dir/four-allowed"
+  expect "lint: 8 errors pass" 0 lint "$dir/lint8"
+  expect "lint: 9 errors fail" 1 lint "$dir/lint9"
+  expect "lint: missing summary line fails" 1 lint "$dir/lint-none"
+  [ "$fails" -eq 0 ]
+}
+
+case "${1:-}" in
+  tsc) gate_tsc ;;
+  lint) gate_lint ;;
+  selftest) selftest ;;
+  *) echo "usage: $0 tsc|lint|selftest" >&2; exit 2 ;;
+esac

@@ -1,0 +1,82 @@
+# Homelab fork of hieunc229/mailflare (public fork; the build job is added by a later task).
+# Branch `homelab` = main (the pin) + the merges of fix/inbound-redrive, fix/send-failure and
+# ops/relay-build + this file and ci/gate.sh. Tags `homelab-<upstream sha12>.<n>` build images.
+#
+# Baseline and gate
+# -----------------
+# Base: upstream hieunc229/mailflare 4bfd81436d2c5ef647ab6160c5ce85db63239376 (4bfd814,
+# package.json 0.5.7, AGPL-3.0). Measured 2026-12-01 in node:22-bookworm, --memory 6g:
+#
+#   | step                           | result                                              | time  | peak RSS         |
+#   |--------------------------------|-----------------------------------------------------|-------|------------------|
+#   | npm ci                         | exit 0                                              | 83 s  | 1.1 GB           |
+#   | npm run db:bundle              | exit 0                                              | 1 s   | 63 MB            |
+#   | npm run lint                   | exit 1: 8 errors, 3126 warnings                     | 50 s  | 1.6 GB           |
+#   | npx tsc --noEmit               | exit 2: 3 errors, all TS2345 (see below)            | 37 s  | 1.5 GB           |
+#   | node --test tests/*.test.mjs   | exit 1: 2160 tests, 2142 pass, 16 fail, 2 skipped,  | 239 s | 0.8 GB (parent)  |
+#   |                                | in 13 files                                         |       |                  |
+#   | npm run build                  | exit 0                                              | 50 s  | 2.4 GB           |
+#
+# The 3 tsc errors: src/app/(admin)/domains/DomainDnsDetails.tsx(156,123),
+# src/lib/mcp/admin-tools.ts(52,50) and src/lib/mcp/admin-tools.ts(53,49).
+# The 13 failing test files: aws-credentials-panel (3 tests), contacts-vcard (a timing bound),
+# i18n (`pt-BR: keys differ from English`), layout-mail-search-provider, message-list-refresh
+# (2, `ResizeObserver is not defined`), message-split-hover-actions, message-undo-toast-ui
+# (`/--sidebar-width/`), pwa-safe-area, and file-level crashes in domain-force-delete-route,
+# domain-mx-restore, domain-receiving-status, mailbox-auto-reply-form,
+# message-selection-navigation.
+#
+# The baseline is red, so the gate is a ratchet, not "all green". No change may add to it:
+# - Tests: `node --test $TEST_FILES` must exit 0. TEST_FILES holds only files that pass at the
+#   pin; none of the 13 is in it. tests/i18n.test.mjs is out as well: it is a single test that
+#   loops over the locales and stops at the first mismatch (pt-BR), and all 33 locale files
+#   already lack 18 to 41 English keys at the pin (upstream relies on per-key English fallback),
+#   so it cannot vouch for our keys.
+# - `ci/gate.sh tsc`: runs `npx tsc --noEmit`; fails when there are more than 3 errors or when
+#   any error is in a file other than src/app/(admin)/domains/DomainDnsDetails.tsx or
+#   src/lib/mcp/admin-tools.ts (positions are ignored, so a rebase that moves lines does not
+#   trip it).
+# - `ci/gate.sh lint`: runs `npm run lint`, reads the oxlint summary line
+#   (`Found <W> warnings and <E> errors`), fails when E > 8, prints W for the record and does not
+#   gate on it.
+# - Both subcommands read a saved output instead of running the tool when `GATE_FROM=<file>` is
+#   set; `bash ci/gate.sh selftest` uses that to check the gate itself.
+#
+# Per-step times and memory (above) are why one `test` job is enough: each step fits the 6 Gi
+# runner one job at a time (`concurrent = 1`). Step 4 check (whole `test` script, run locally
+# in Docker as CI does): 121 s wall (npm ci, db:bundle, both gates and 22 test files: 165 tests, 163 pass, 0 fail, 2 skipped), no OOM kill.
+#
+# Pins: the image is pinned by tag and multi-arch index digest. Resolve a new digest with
+# `docker buildx imagetools inspect node:22-bookworm`. Renovate does not see this repository, so
+# every pin is bumped by hand. The full node:22-bookworm image (not -slim) is used because
+# `npm ci` builds better-sqlite3 with gyp and needs python3, make and g++.
+
+stages: [test, build]
+
+test:
+  stage: test
+  image: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+  rules:
+    - if: $CI_COMMIT_BRANCH == "homelab"
+    - if: $CI_COMMIT_TAG =~ /^homelab-/
+  variables:
+    # The runner runs build containers as uid 1000.
+    HOME: /tmp
+    npm_config_cache: /tmp/npm
+    # Space-separated globs, expanded by the shell. Only files that pass at the pin.
+    TEST_FILES: >-
+      tests/passkey-auth-db.test.mjs
+      tests/password-*.test.mjs
+      tests/app-password*.test.mjs
+      tests/api-key-*.test.mjs
+      tests/inbound-*.test.mjs
+      tests/outbound-*.test.mjs
+      tests/send-*.test.mjs
+      tests/intake-signature.test.mjs
+      tests/database-dialects.test.mjs
+  script:
+    - npm ci
+    - npm run db:bundle
+    - bash ci/gate.sh tsc
+    - bash ci/gate.sh lint
+    - node --test $TEST_FILES
