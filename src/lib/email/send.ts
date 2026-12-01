@@ -330,7 +330,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			return;
 		}
 		const error = err instanceof Error ? err.message : "Send failed";
-		// Ids only: the provider text and addresses stay out of the log.
+		// Ids and the provider's error text; that text can name the recipient (e.g. `550 5.1.1 <x@y>`).
 		console.error("Send failed", { messageId, jobId, error });
 		await db.update(messages).set({ status: "failed" }).where(eq(messages.id, messageId));
 		await db

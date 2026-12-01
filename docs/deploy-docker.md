@@ -144,6 +144,7 @@ Migrations run at startup. If one fails, the container exits; see the logs. To r
 
 | Task | Note |
 | --- | --- |
+| Outgoing mail after a restart | Scheduled and undo-send mail is queued again 30 seconds after start. A plain or interrupted send becomes "Not sent" after 15 minutes and is never re-sent automatically. |
 | Backups | Daily at 02:00 UTC and from the Backups page, into `/data/blobs/backups`. Back up the whole volume for a full copy. |
 | Incoming mail after a restart | Mail whose queue job was lost is processed again, hourly, while it is at least 5 minutes and at most `INBOUND_REDRIVE_MAX_AGE_HOURS` old. |
 | Logs | `docker compose logs -f mailflare` |

@@ -32,6 +32,7 @@ export function SendFailedBanner({ message, onResent }: SendFailedBannerProps) {
 				return;
 			}
 			clearMessageDetailCache();
+			window.dispatchEvent(new Event("mailflare:messages-changed"));
 			onResent?.();
 			router.refresh();
 		} catch {

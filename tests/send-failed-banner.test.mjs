@@ -57,6 +57,9 @@ test("Resend posts once to /api/messages/<id>/resend even when clicked twice", a
 	let release;
 	globalThis.fetchImpl = () => new Promise((resolve) => { release = () => resolve(Response.json({ ok: true })); });
 	let resent = 0;
+	let changed = 0;
+	const listener = () => { changed++; };
+	window.addEventListener("mailflare:messages-changed", listener);
 	const view = await render({ direction: "outbound", status: "failed", sendError: "boom" }, { onResent: () => { resent++; } });
 	const button = view.querySelector("button");
 	await act(async () => { button.click(); button.click(); });
@@ -67,7 +70,9 @@ test("Resend posts once to /api/messages/<id>/resend even when clicked twice", a
 	assert.match(button.textContent, /Resending/);
 	await act(async () => { release(); await new Promise((resolve) => setTimeout(resolve, 0)); });
 	assert.equal(globalThis.fetchCalls.length, 1);
+	window.removeEventListener("mailflare:messages-changed", listener);
 	assert.equal(resent, 1);
+	assert.equal(changed, 1);
 	assert.equal(globalThis.cacheClears, 1);
 	assert.equal(globalThis.refreshes, 1);
 });
@@ -76,10 +81,15 @@ test("a failed resend shows the server's error text and re-enables the button", 
 	reset();
 	globalThis.fetchImpl = async () => Response.json({ error: "This message is not in a failed state" }, { status: 409 });
 	let resent = 0;
+	let changed = 0;
+	const listener = () => { changed++; };
+	window.addEventListener("mailflare:messages-changed", listener);
 	const view = await render({ direction: "outbound", status: "failed", sendError: "boom" }, { onResent: () => { resent++; } });
 	const button = view.querySelector("button");
 	await act(async () => { button.click(); });
 	await settle();
+	window.removeEventListener("mailflare:messages-changed", listener);
+	assert.equal(changed, 0);
 	assert.match(view.textContent, /This message is not in a failed state/);
 	assert.equal(button.disabled, false);
 	assert.equal(resent, 0);

@@ -18,10 +18,14 @@ export async function recoverOutboundJobs(env: CloudflareEnv, now: Date): Promis
 	const db = getDb(env);
 	const cutoff = new Date(now.getTime() - INTERRUPTED_AFTER_MS);
 
+	// No cursor: with more than PAGE_SIZE scheduled jobs only the soonest-due PAGE_SIZE are woken per start,
+	// and the rest wait for a later restart.
 	const scheduled = await db
 		.select({ id: outboundJobs.id, messageId: outboundJobs.messageId, scheduledAt: outboundJobs.scheduledAt })
 		.from(outboundJobs)
-		.where(and(eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
+		.innerJoin(messages, eq(messages.id, outboundJobs.messageId))
+		// A message the owner trashed (or that was sent meanwhile) keeps its queued job; waking it would send it.
+		.where(and(eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt), eq(messages.status, "queued")))
 		.orderBy(asc(outboundJobs.scheduledAt))
 		.limit(PAGE_SIZE);
 	let requeued = 0;
