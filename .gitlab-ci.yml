@@ -98,7 +98,11 @@
 # counts. Peak RSS, from the table above: `npm run build` 2.4 GB (50 s) is the largest step
 # (needed by the image build, not run by `test`); lint 1.6 GB, tsc 1.5 GB, npm ci 1.1 GB, the
 # test files under 1 GB. All are well under the limit and the job needs no split.
-# Image build check: recorded after the first full docker build.
+# Image build check (2026-12-01, assembled `homelab`): `docker build --platform linux/amd64
+# --memory 6g --memory-swap 6g .` succeeded in 153 s (warm layer cache). BuildKit under the docker
+# driver may not enforce --memory, so `npm run build:node` was also run alone in node:22-bookworm
+# under a real 6 GiB cgroup limit (--memory 6g --memory-swap 6g): exit 0, not OOM-killed, 29 s,
+# peak 3.6 GiB (cgroup memory.peak, page cache included).
 #
 # Pins: the node image is pinned by tag and multi-arch index digest, and so is the buildkit
 # image (moby/buildkit:v0.34.1-rootless, the one open-pencil uses). Resolve a new digest with
