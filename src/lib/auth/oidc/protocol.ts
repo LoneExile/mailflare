@@ -14,6 +14,8 @@ export class OidcError extends Error {
 }
 
 export type OidcDiscovery = {
+	/** The issuer exactly as the provider declares it (a trailing "/" included); ID tokens must carry this value. */
+	issuer: string;
 	authorizationEndpoint: string;
 	tokenEndpoint: string;
 	jwks: ReturnType<typeof createRemoteJWKSet>;
@@ -68,12 +70,14 @@ async function fetchDiscovery(config: OidcConfig): Promise<OidcDiscovery> {
 		if (!response.ok) throw new OidcError("discovery");
 		const document = (await response.json()) as Record<string, unknown> | null;
 		if (!document || typeof document !== "object") throw new OidcError("discovery");
+		// The configured issuer is kept without a trailing "/"; the document may declare one (Discovery §4.3).
 		if (typeof document.issuer !== "string" || document.issuer.replace(/\/+$/, "") !== config.issuer) throw new OidcError("discovery");
 		const { authorization_endpoint: authorization, token_endpoint: token, jwks_uri: jwksUri } = document;
 		for (const endpoint of [authorization, token, jwksUri]) {
 			if (typeof endpoint !== "string" || !isAllowedIdpUrl(endpoint)) throw new OidcError("discovery");
 		}
 		return {
+			issuer: document.issuer,
 			authorizationEndpoint: authorization as string,
 			tokenEndpoint: token as string,
 			jwks: createRemoteJWKSet(new URL(jwksUri as string), { timeoutDuration: IDP_TIMEOUT_MS }),
@@ -158,7 +162,7 @@ export async function verifyIdToken(
 	let payload;
 	try {
 		({ payload } = await jwtVerify(idToken, discovery.jwks, {
-			issuer: config.issuer,
+			issuer: discovery.issuer,
 			audience: config.clientId,
 			algorithms: ID_TOKEN_ALGORITHMS,
 			clockTolerance: 30,

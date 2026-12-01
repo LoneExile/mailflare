@@ -233,3 +233,67 @@ test("a full round trip through authorize and exchangeCode verifies", async () =
 	const { idToken } = await oidc.exchangeCode(discovery, config, { code, redirectUri, codeVerifier: verifier });
 	assert.deepEqual(await oidc.verifyIdToken(discovery, config, idToken, await oidc.sha256Hex("n1")), { issuer: idp.issuer, subject: "kc-owner" });
 });
+
+// OpenID Connect Discovery §4.3: an issuer identifier may end in "/" (Auth0, Azure AD v1), and then the
+// discovery document and every ID token carry the slash. `options.discovery` is read on every request,
+// so the document's issuer can be set once the port is known.
+async function withSlashIssuer(fn) {
+	const options = { discovery: {} };
+	const provider = await startIdp(options);
+	options.discovery.issuer = `${provider.issuer}/`;
+	try {
+		oidc.resetOidcDiscoveryCache();
+		await fn(provider);
+	} finally {
+		await provider.close();
+	}
+}
+const configuredAs = (provider, issuer) =>
+	oidc.getOidcConfig({ OIDC_ISSUER: issuer, OIDC_CLIENT_ID: provider.clientId, OIDC_CLIENT_SECRET: provider.clientSecret, OIDC_REQUIRED_CLAIMS: '{"idp":"github"}' });
+
+test("issuer with a trailing slash, configured with it: a token that carries it verifies, and the identity key has no slash", () =>
+	withSlashIssuer(async (provider) => {
+		const cfg = configuredAs(provider, `${provider.issuer}/`);
+		assert.equal(cfg.issuer, provider.issuer);
+		const discovery = await oidc.getDiscovery(cfg);
+		const token = await provider.signToken({ nonce: "n1", iss: `${provider.issuer}/` });
+		assert.deepEqual(await oidc.verifyIdToken(discovery, cfg, token, await oidc.sha256Hex("n1")), { issuer: provider.issuer, subject: "kc-owner" });
+	}));
+
+test("issuer with a trailing slash, configured without it: a token that carries it verifies", () =>
+	withSlashIssuer(async (provider) => {
+		const cfg = configuredAs(provider, provider.issuer);
+		const discovery = await oidc.getDiscovery(cfg);
+		const token = await provider.signToken({ nonce: "n1", iss: `${provider.issuer}/` });
+		assert.deepEqual(await oidc.verifyIdToken(discovery, cfg, token, await oidc.sha256Hex("n1")), { issuer: provider.issuer, subject: "kc-owner" });
+	}));
+
+test("issuer with a trailing slash: a token whose iss lacks the slash is refused", () =>
+	withSlashIssuer(async (provider) => {
+		const cfg = configuredAs(provider, `${provider.issuer}/`);
+		const discovery = await oidc.getDiscovery(cfg);
+		const token = await provider.signToken({ nonce: "n1", iss: provider.issuer });
+		await assert.rejects(oidc.verifyIdToken(discovery, cfg, token, await oidc.sha256Hex("n1")), (e) => e instanceof oidc.OidcError && e.reason === "id_token");
+	}));
+
+test("issuer without a trailing slash: a token whose iss adds one is refused", async () => {
+	oidc.resetOidcDiscoveryCache();
+	const discovery = await oidc.getDiscovery(config);
+	const token = await idp.signToken({ nonce: "n1", iss: `${idp.issuer}/` });
+	await assert.rejects(oidc.verifyIdToken(discovery, config, token, await oidc.sha256Hex("n1")), (e) => e instanceof oidc.OidcError && e.reason === "id_token");
+});
+
+test("a slash-terminated discovery document that names another host is still refused", async () => {
+	oidc.resetOidcDiscoveryCache();
+	const options = { discovery: { issuer: "https://evil.test/realms/test/" } };
+	const provider = await startIdp(options);
+	try {
+		const cfg = configuredAs(provider, `${provider.issuer}/`);
+		await assert.rejects(oidc.getDiscovery(cfg), (e) => e instanceof oidc.OidcError && e.reason === "discovery");
+		// The same server under another host name is another issuer.
+		options.discovery.issuer = `${provider.issuer.replace("127.0.0.1", "localhost")}/`;
+		await assert.rejects(oidc.getDiscovery(cfg), (e) => e instanceof oidc.OidcError && e.reason === "discovery");
+	} finally {
+		await provider.close();
+	}
+});
