@@ -13,22 +13,22 @@
 # (ci/gate.sh and this file). Each feature branch stays rebase-able on its own. Tags
 # `homelab-<upstream sha12>.<n>` build images.
 #
-# Fork rule: outside this file, the fork changes upstream in the 68 files below (ci/gate.sh,
+# Fork rule: outside this file, the fork changes upstream in the 70 files below (ci/gate.sh,
 # the three branches' code, tests, docs, `src/lib/i18n/en.json` and all 33 `public/locales/*.json`).
 # Nothing in them is specific to this homelab. After a rebase, check that this prints exactly
 # them (replace 4bfd81436d2c with the base you rebased onto):
 #   git diff --name-only 4bfd81436d2c HEAD -- . ':!.gitlab-ci.yml'
 # ci/gate.sh (the CI gate, see below)
 # Inbound re-drive and durable writes (fix/inbound-redrive): .env.docker.example,
-#   docs/deploy-docker.md, server/index.ts, server/runtime/{inbound-redrive,file-bucket}.ts,
+#   docs/deploy-docker.md, server/index.ts, server/runtime/{inbound-redrive,file-bucket,queue}.ts,
 #   src/lib/email/raw-sweeper.ts, tests/helpers/inbound-fixture.mjs,
 #   tests/{inbound-redrive,raw-sweeper,file-bucket-durable}.test.mjs
 # Send failure and recovery (fix/send-failure): docs/usage/email.md, server/index.ts,
-#   server/runtime/outbound-recovery.ts, src/app/(dashboard)/inbox/[messageId]/page.tsx,
+#   server/runtime/{outbound-recovery,queue}.ts, src/app/(dashboard)/inbox/[messageId]/page.tsx,
 #   src/app/api/messages/{route.ts,counts/utils.ts,navigation/route.ts,[messageId]/resend/route.ts},
 #   src/components/messages/{conversation-thread,message-folder-page,send-failed-banner}.tsx,
 #   src/components/messages/send-failed-banner-types.d.ts, src/hooks/types.d.ts,
-#   src/lib/email/{send,send-errors,thread-view}.ts, src/lib/i18n/en.json,
+#   src/lib/email/{inbound,send,send-errors,thread-view}.ts, src/lib/i18n/en.json,
 #   src/lib/messages/{list-membership,sent-folder}.ts, public/locales/*.json (33 files),
 #   tests/{send-failure,send-failure-routes,outbound-recovery,send-failed-banner}.test.mjs
 # Relay Worker build (ops/relay-build): deploy/cloudflare-email-relay/build.mjs,
@@ -87,17 +87,22 @@
 # - `ci/gate.sh lint`: runs `npm run lint`, reads the oxlint summary line
 #   (`Found <W> warnings and <E> errors`), fails when E > 8, prints W for the record and does not
 #   gate on it.
+#   It also fails when tsc exits with a status other than 0 or 2 (crash, OOM kill) and when tsc
+#   exits 2 but no `file(l,c): error TS` line was counted.
 # - Both subcommands read a saved output instead of running the tool when `GATE_FROM=<file>` is
-#   set; `bash ci/gate.sh selftest` uses that to check the gate itself.
+#   set (`GATE_FROM_STATUS=<n>` is the tool's exit status then); `bash ci/gate.sh selftest` uses
+#   that to check the gate itself, and it is the first step of the `test` job.
 #
 # Per-step times and memory (above) are why one `test` job is enough: each step fits the 6 Gi
 # runner one job at a time (`concurrent = 1`). Step 4 check (whole `test` script, run locally
-# in Docker as CI does): 131 s wall on the assembled `homelab` (npm ci, db:bundle, both gates and the final TEST_FILES: 226 tests, 224 pass, 0 fail, 2 skipped), no OOM kill.
+# in Docker as CI does): 134 s wall on the assembled `homelab` after the final-review fixes (gate selftest, npm ci,
+# db:bundle, both gates and the final TEST_FILES: 232 tests, 230 pass, 0 fail, 2 skipped), no OOM kill.
 #
 # Memory: the job runs its steps one after another in the 6 GiB limit, so only the largest
-# counts. Peak RSS, from the table above: `npm run build` 2.4 GB (50 s) is the largest step
-# (needed by the image build, not run by `test`); lint 1.6 GB, tsc 1.5 GB, npm ci 1.1 GB, the
-# test files under 1 GB. All are well under the limit and the job needs no split.
+# counts. Peak RSS, from the table above (it excludes page cache): `npm run build` 2.4 GB (50 s)
+# is the largest step (needed by the image build, not run by `test`); lint 1.6 GB, tsc 1.5 GB,
+# npm ci 1.1 GB, the test files under 1 GB. The cgroup `memory.peak` of the same build step, 3.6
+# GiB below, includes page cache. Both are under the 6 GiB limit and the job needs no split.
 # Image build check (2026-12-01, assembled `homelab`): `docker build --platform linux/amd64
 # --memory 6g --memory-swap 6g .` succeeded in 153 s (warm layer cache). BuildKit under the docker
 # driver may not enforce --memory, so `npm run build:node` was also run alone in node:22-bookworm
@@ -146,6 +151,7 @@ test:
       tests/send-failed-banner.test.mjs
       tests/relay-worker-build.test.mjs
   script:
+    - bash ci/gate.sh selftest
     - npm ci
     - npm run db:bundle
     - bash ci/gate.sh tsc
