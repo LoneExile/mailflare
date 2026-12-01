@@ -189,3 +189,18 @@ test("Resend that fails again keeps the message failed with the new error and th
 	state.refuse = false;
 	assert.equal(await resendFailedMessage(env, id), true);
 });
+
+test("Resend of a message trashed while its attachments load returns false, sends nothing and hands the job back", async (t) => {
+	const { state, env, raw, failedSend } = await createFixture(t);
+	captureErrors(t);
+	const id = await failedSend({ attachments: [{ filename: "a.bin", type: "application/octet-stream", content: new Uint8Array([1]).buffer }] });
+	const get = env.BUCKET.get;
+	env.BUCKET.get = async (key) => {
+		raw.prepare("UPDATE messages SET status = 'trash' WHERE id = ?").run(id);
+		return get(key);
+	};
+	assert.equal(await resendFailedMessage(env, id), false);
+	assert.equal(state.sent.length, 1);
+	assert.equal(raw.prepare("SELECT status FROM messages WHERE id = ?").get(id).status, "trash");
+	assert.equal(raw.prepare("SELECT status FROM outbound_jobs WHERE message_id = ?").get(id).status, "failed");
+});

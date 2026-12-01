@@ -489,7 +489,19 @@ export async function resendFailedMessage(env: CloudflareEnv, messageId: string)
 		.where(and(eq(outboundJobs.id, job.id), eq(outboundJobs.status, "failed")))
 		.returning({ id: outboundJobs.id });
 	if (!claimed.length) return false;
-	await db.update(messages).set({ status: "queued" }).where(and(eq(messages.id, messageId), eq(messages.status, "failed")));
+	const requeued = await db
+		.update(messages)
+		.set({ status: "queued" })
+		.where(and(eq(messages.id, messageId), eq(messages.status, "failed")))
+		.returning({ id: messages.id });
+	if (!requeued.length) {
+		// The message left `failed` (moved to Trash, say) after the check above: hand the job back and send nothing.
+		await db
+			.update(outboundJobs)
+			.set({ status: "failed", updatedAt: new Date() })
+			.where(and(eq(outboundJobs.id, job.id), eq(outboundJobs.status, "sending")));
+		return false;
+	}
 	await deliverEmail(env, delivery);
 	return true;
 }
