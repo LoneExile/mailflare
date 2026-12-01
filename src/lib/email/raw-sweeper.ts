@@ -30,13 +30,19 @@ const LOOKUP_BATCH = 50;
 
 export type InboundAgeWindow = { now: Date; minAgeMs: number; maxAgeMs?: number };
 
-/** Keys under `inbound/` older than `minAgeMs` (and not older than `maxAgeMs`) that no `messages.raw_r2_key` references, one non-empty array per bucket page. Paging limits unchanged: 100 per page, 20 pages, 50 keys per lookup. */
-export async function* unreferencedInboundKeys(env: CloudflareEnv, window: InboundAgeWindow): AsyncGenerator<string[]> {
+export type InboundPaging = { pageSize?: number; maxPages?: number };
+
+/**
+ * Keys under `inbound/` older than `minAgeMs` (and not older than `maxAgeMs`) that no `messages.raw_r2_key` references, one non-empty array per bucket page.
+ * Defaults keep the Workers request budget: 100 per page, 20 pages, 50 keys per lookup. A Node-only caller can pass larger limits to walk every key.
+ */
+export async function* unreferencedInboundKeys(env: CloudflareEnv, window: InboundAgeWindow, paging: InboundPaging = {}): AsyncGenerator<string[]> {
 	const db = getDb(env);
 	const { now, minAgeMs, maxAgeMs } = window;
+	const { pageSize = PAGE, maxPages = MAX_PAGES } = paging;
 	let cursor: string | undefined;
-	for (let page = 0; page < MAX_PAGES; page += 1) {
-		const listing = await env.BUCKET.list({ prefix: PREFIX, cursor, limit: PAGE });
+	for (let page = 0; page < maxPages; page += 1) {
+		const listing = await env.BUCKET.list({ prefix: PREFIX, cursor, limit: pageSize });
 		const old = listing.objects
 			.filter((object) => {
 				const age = now.getTime() - object.uploaded.getTime();

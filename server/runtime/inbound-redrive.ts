@@ -1,9 +1,12 @@
+import { readHeaderMap } from "@/lib/email/provider-trace";
 import { unreferencedInboundKeys } from "@/lib/email/raw-sweeper";
 
 export const DEFAULT_REDRIVE_MAX_AGE_HOURS = 20;
 const MIN_AGE_MS = 5 * 60_000;
 const HOUR_MS = 3_600_000;
 const FIRST_RUN_DELAY_MS = 30_000;
+/** Node has no request budget: walk every stored key (the sweeper's 100 x 20 would only ever see the first 2000, which are mostly processed mail). */
+const LISTING = { pageSize: 1000, maxPages: 1000 };
 
 export type RedriveState = { attempted: Set<string> };
 
@@ -18,6 +21,7 @@ export function parseRedriveMaxAgeHours(value: string | undefined): number {
 
 /**
  * Queues raw mail that was stored under `inbound/` but never became a message (a restart lost its queue job).
+ * The queued payload carries the raw header map, as a normal delivery does, so auto-reply, bulk rules and spam analysis see the same headers.
  * Each key is tried once per `state`; the consumer dedupes by `(mailboxId, rawR2Key)`, so a late original job is harmless.
  */
 export async function redriveUnprocessedInbound(
@@ -28,20 +32,29 @@ export async function redriveUnprocessedInbound(
 ): Promise<number> {
 	const maxAgeHours = options.maxAgeHours ?? DEFAULT_REDRIVE_MAX_AGE_HOURS;
 	let redriven = 0;
-	for await (const keys of unreferencedInboundKeys(env, { now, minAgeMs: MIN_AGE_MS, maxAgeMs: maxAgeHours * HOUR_MS })) {
+	for await (const keys of unreferencedInboundKeys(env, { now, minAgeMs: MIN_AGE_MS, maxAgeMs: maxAgeHours * HOUR_MS }, LISTING)) {
 		// Claim before the first await so an overlapping run skips these keys.
 		const fresh = keys.filter((key) => !state.attempted.has(key));
 		for (const key of fresh) state.attempted.add(key);
 		for (const key of fresh) {
 			try {
 				const object = await env.BUCKET.head(key);
-				const from = object?.customMetadata?.from;
-				const to = object?.customMetadata?.to;
+				if (!object) {
+					console.warn(`Not re-driving ${key}: the object is gone`);
+					continue;
+				}
+				const from = object.customMetadata?.from;
+				const to = object.customMetadata?.to;
 				if (!from || !to) {
 					console.warn(`Not re-driving ${key}: no from/to metadata`);
 					continue;
 				}
-				await env.INBOUND_QUEUE.send({ from, to, rawR2Key: key });
+				const body = await env.BUCKET.get(key);
+				if (!body) {
+					console.warn(`Not re-driving ${key}: the object is gone`);
+					continue;
+				}
+				await env.INBOUND_QUEUE.send({ from, to, rawR2Key: key, headers: readHeaderMap(await body.arrayBuffer()) });
 				redriven += 1;
 			} catch (error) {
 				// Let the next run try this key again; the rest of the batch still goes out.

@@ -21,7 +21,7 @@ test("keeps unreferenced objects younger than 24 h", async (t) => {
 });
 
 test("removes relay-seen objects older than 70 min and keeps younger ones", async (t) => {
-	// each signed relay request leaves relay-seen/<signature> plus a sidecar (probe report, Part 1 item 6); the daily job is what removes them
+	// each signed relay request leaves relay-seen/<signature> plus a sidecar; the daily job is what removes them
 	const { env } = await setupInbound(t); await env.BUCKET.put("relay-seen/old", new Uint8Array(0));
 	await sweepOrphanedRawMail(env, new Date(Date.now() + 69 * 60_000)); assert.ok(await env.BUCKET.head("relay-seen/old"));
 	await sweepOrphanedRawMail(env, new Date(Date.now() + 71 * 60_000)); assert.equal(await env.BUCKET.head("relay-seen/old"), null); // 2 x 300 s + 1 h = 70 min, raw-sweeper.ts:21

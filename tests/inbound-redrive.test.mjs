@@ -13,12 +13,17 @@ const rawFor = (n, to = "me@one.test") => new TextEncoder().encode(`From: a@ext.
 const quiet = (t) => { t.mock.method(console, "log", () => {}); t.mock.method(console, "warn", () => {}); t.mock.method(console, "error", () => {}); t.mock.method(console, "info", () => {}); };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-test("re-drives an orphan older than 5 min once, with from/to from its metadata and no headers", async (t) => {
+test("re-drives an orphan older than 5 min once, with from/to from its metadata and the raw header map", async (t) => {
 	quiet(t);
 	const { env, queued, store } = await setupInbound(t);
 	const key = await store({ from: "a@ext.test", to: "me@one.test" }); queued.length = 0;
 	assert.equal(await redriveUnprocessedInbound(env, later(), fresh()), 1);
-	assert.deepEqual(queued, [{ from: "a@ext.test", to: "me@one.test", rawR2Key: key }]);
+	assert.deepEqual(queued, [{
+		from: "a@ext.test",
+		to: "me@one.test",
+		rawR2Key: key,
+		headers: { from: "a@ext.test", to: "me@one.test", subject: "hi", "message-id": "<1@ext.test>" },
+	}]);
 });
 
 test("leaves a referenced object, one 4 min old and one 21 h old alone", async (t) => {
@@ -92,6 +97,80 @@ test("an object with no from/to metadata is skipped with one console.warn and qu
 	assert.equal(queued.length, 0);
 	assert.equal(warn.mock.callCount(), 1);
 	assert.match(String(warn.mock.calls[0].arguments[0]), /inbound\/no-meta/);
+	assert.match(String(warn.mock.calls[0].arguments[0]), /no from\/to metadata/);
+});
+
+test("an object that vanishes before it is read is logged as gone, not as missing metadata", async (t) => {
+	const warn = t.mock.method(console, "warn", () => {});
+	t.mock.method(console, "log", () => {});
+	const { env, queued, store } = await setupInbound(t);
+	const key = await store();
+	queued.length = 0;
+	const get = env.BUCKET.get.bind(env.BUCKET);
+	env.BUCKET.get = async (k) => (k === key ? null : get(k));
+	assert.equal(await redriveUnprocessedInbound(env, later(), fresh()), 0);
+	assert.equal(queued.length, 0);
+	assert.equal(warn.mock.callCount(), 1);
+	assert.match(String(warn.mock.calls[0].arguments[0]), /gone|no longer/);
+	assert.doesNotMatch(String(warn.mock.calls[0].arguments[0]), /from\/to/);
+});
+
+async function autoReplyMailbox(sqlite, env) {
+	sqlite.exec("UPDATE domains SET sending_provider = 'cloudflare' WHERE id = 'one'");
+	sqlite.exec("UPDATE mailboxes SET auto_reply_enabled = 1, auto_reply_body = 'Away' WHERE id = 'box'");
+	const outbound = [];
+	env.OUTBOUND_QUEUE = { send: async (payload) => { outbound.push(payload); } };
+	env.EMAIL = { send: async (message) => { outbound.push(message); return { messageId: "<out@one.test>" }; } };
+	return outbound;
+}
+const rawWith = (n, headers) => new TextEncoder().encode(`From: a${n}@ext.test\r\nTo: me@one.test\r\nSubject: s${n}\r\nMessage-ID: <${n}@ext.test>\r\n${headers}\r\nbody\r\n`).buffer;
+
+test("a re-driven autoresponder reply or list post gets no auto-reply; a plain re-driven message does", async (t) => {
+	quiet(t);
+	const errors = t.mock.method(console, "error", () => {});
+	const { env, sqlite, queued, store, consume } = await setupInbound(t);
+	const outbound = await autoReplyMailbox(sqlite, env);
+	await store({ from: "a1@ext.test", raw: rawWith(1, "Auto-Submitted: auto-replied\r\n") });
+	await store({ from: "a2@ext.test", raw: rawWith(2, "Precedence: list\r\n") });
+	queued.length = 0;
+	assert.equal(await redriveUnprocessedInbound(env, later(), fresh()), 2);
+	for (const payload of [...queued]) await consume(payload);
+	assert.equal(sqlite.prepare("SELECT count(*) n FROM messages").get().n, 2);
+	assert.equal(sqlite.prepare("SELECT count(*) n FROM auto_reply_deliveries").get().n, 0);
+	assert.equal(outbound.length, 0);
+	// control: the same setup replies to a message without those headers
+	await store({ from: "a3@ext.test", raw: rawWith(3, "") });
+	queued.length = 0;
+	assert.equal(await redriveUnprocessedInbound(env, later(), fresh()), 1);
+	await consume(queued[0]);
+	assert.deepEqual(errors.mock.calls.map((call) => call.arguments), []);
+	assert.equal(sqlite.prepare("SELECT count(*) n FROM auto_reply_deliveries WHERE recipient = 'a3@ext.test'").get().n, 1);
+});
+
+test("a re-driven List-Unsubscribe newsletter hits a bulk rule", async (t) => {
+	quiet(t);
+	const { env, sqlite, queued, store, consume } = await setupInbound(t);
+	sqlite.exec(`INSERT INTO routing_rules (id, user_id, domain_id, scope, pattern, match_field, match_operator, match_value, mailbox_id, action, priority, created_at)
+		VALUES ('r1', 'admin', 'one', 'mailbox', 'bulk', 'mail_type', 'contains', 'bulk', 'box', 'trash', 1, 1)`);
+	await store({ raw: rawWith(5, "List-Unsubscribe: <mailto:u@ext.test>\r\nPrecedence: bulk\r\n") });
+	queued.length = 0;
+	assert.equal(await redriveUnprocessedInbound(env, later(), fresh()), 1);
+	await consume(queued[0]);
+	assert.equal(sqlite.prepare("SELECT status FROM messages").get().status, "trash");
+});
+
+test("an orphan whose key sorts after more than 2000 stored objects is still re-driven", async (t) => {
+	quiet(t);
+	const { env, sqlite, queued } = await setupInbound(t);
+	const insert = sqlite.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, raw_r2_key, created_at) VALUES (?, 'admin', 'box', 'inbound', 'a@ext.test', 'me@one.test', ?, 1)");
+	for (let i = 0; i < 2100; i += 1) {
+		const key = `inbound/${String(i).padStart(5, "0")}.eml`;
+		await env.BUCKET.put(key, new Uint8Array([1]), { customMetadata: { from: "a@ext.test", to: "me@one.test" } });
+		insert.run(`m${i}`, key);
+	}
+	await env.BUCKET.put("inbound/zzzz.eml", rawFor(7), { customMetadata: { from: "a@ext.test", to: "me@one.test" } });
+	assert.equal(await redriveUnprocessedInbound(env, later(), fresh()), 1);
+	assert.deepEqual(queued.map((p) => p.rawR2Key), ["inbound/zzzz.eml"]);
 });
 
 test("INBOUND_REDRIVE_MAX_AGE_HOURS is honoured", async (t) => {
