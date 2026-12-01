@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/language-provider";
 import { PasswordSettings } from "@/components/settings/password-settings";
 import { PasskeySettings } from "@/components/settings/passkey-settings";
 import { TwoStepSettings } from "@/components/settings/two-step-settings";
+import { OidcSettings } from "@/components/settings/oidc-settings";
 import { DeviceSettings } from "@/components/settings/device-settings";
 
 export default function SecuritySettingsPage() {
@@ -28,6 +29,7 @@ export default function SecuritySettingsPage() {
 					</div>
 					<PasskeySettings />
 				</div>
+				<OidcSettings />
 			</div>
 			<div className="rounded-3xl bg-white p-6">
 				<TwoStepSettings />

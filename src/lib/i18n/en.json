@@ -3168,5 +3168,20 @@
 	"mtasts.block.published": "An MTA-STS policy is published for this domain. Turn MTA-STS off (Deliverability, MTA-STS tab) and wait until the removal period ends before deleting the domain.",
 	"mtasts.block.tlsRpt": "TLS reports are on for this domain. Turn them off (Deliverability, TLS reports tab) and remove its _smtp._tls record before deleting the domain.",
 	"mtasts.loadFailed": "Could not load MTA-STS data.",
-	"domains.forceRemove": "Force remove"
+	"domains.forceRemove": "Force remove",
+	"auth.continueWith": "Continue with {label}",
+	"settings.password.disabledNotice": "Password sign-in is turned off for this installation.",
+	"oidc.settingsTitle": "Single sign-on ({label})",
+	"oidc.settingsDescription": "Sign in through {label} instead of a password. Linking needs a fresh confirmation.",
+	"oidc.notLinked": "Not linked",
+	"oidc.linkedSince": "Linked on {date}",
+	"oidc.link": "Link {label}",
+	"oidc.unlink": "Unlink",
+	"oidc.linkStepUpTitle": "Link {label}",
+	"oidc.linkStepUpDescription": "Confirm it is you before linking {label} to this account.",
+	"oidc.unlinkStepUpTitle": "Unlink {label}",
+	"oidc.unlinkStepUpDescription": "Confirm it is you. Your other devices and apps will be signed out.",
+	"oidc.linkedNotice": "{label} is linked to your account.",
+	"oidc.unlinkedNotice": "{label} is unlinked.",
+	"oidc.unlinkFailed": "Could not unlink {label}."
 }
