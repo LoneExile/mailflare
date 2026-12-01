@@ -1,11 +1,59 @@
-# Homelab fork of hieunc229/mailflare (public fork; the build job is added by a later task).
-# Branch `homelab` = main (the pin) + the merges of fix/inbound-redrive, fix/send-failure and
-# ops/relay-build + this file and ci/gate.sh. Tags `homelab-<upstream sha12>.<n>` build images.
+# Homelab fork of hieunc229/mailflare (public fork). Tests the fork's changes and builds the
+# mailflare image -> the registry. Variables (from Terraform): REGISTRY_USER, REGISTRY_PASS,
+# REGISTRY_IMAGE_BASE.
+#
+# Base: upstream hieunc229/mailflare 4bfd81436d2c5ef647ab6160c5ce85db63239376 (4bfd814,
+# package.json 0.5.7, AGPL-3.0).
+#
+# Branches: `homelab` = the pin + `git merge --no-ff` of fix/inbound-redrive (re-drive of raw
+# mail stored but never processed, durable file-bucket writes), fix/send-failure (record, show and
+# resend sends the provider refused; recovery of interrupted sends at start) and ops/relay-build
+# (single-file build of the Cloudflare email relay Worker), merged one at a time in that order
+# (the first two conflict in server/index.ts: keep both start/stop calls), then the CI commits
+# (ci/gate.sh and this file). Each feature branch stays rebase-able on its own. Tags
+# `homelab-<upstream sha12>.<n>` build images.
+#
+# Fork rule: outside this file, the fork changes upstream in the 68 files below (ci/gate.sh,
+# the three branches' code, tests, docs, `src/lib/i18n/en.json` and all 33 `public/locales/*.json`).
+# Nothing in them is specific to this homelab. After a rebase, check that this prints exactly
+# them (replace 4bfd81436d2c with the base you rebased onto):
+#   git diff --name-only 4bfd81436d2c HEAD -- . ':!.gitlab-ci.yml'
+# ci/gate.sh (the CI gate, see below)
+# Inbound re-drive and durable writes (fix/inbound-redrive): .env.docker.example,
+#   docs/deploy-docker.md, server/index.ts, server/runtime/{inbound-redrive,file-bucket}.ts,
+#   src/lib/email/raw-sweeper.ts, tests/helpers/inbound-fixture.mjs,
+#   tests/{inbound-redrive,raw-sweeper,file-bucket-durable}.test.mjs
+# Send failure and recovery (fix/send-failure): docs/usage/email.md, server/index.ts,
+#   server/runtime/outbound-recovery.ts, src/app/(dashboard)/inbox/[messageId]/page.tsx,
+#   src/app/api/messages/{route.ts,counts/utils.ts,navigation/route.ts,[messageId]/resend/route.ts},
+#   src/components/messages/{conversation-thread,message-folder-page,send-failed-banner}.tsx,
+#   src/components/messages/send-failed-banner-types.d.ts, src/hooks/types.d.ts,
+#   src/lib/email/{send,send-errors,thread-view}.ts, src/lib/i18n/en.json,
+#   src/lib/messages/{list-membership,sent-folder}.ts, public/locales/*.json (33 files),
+#   tests/{send-failure,send-failure-routes,outbound-recovery,send-failed-banner}.test.mjs
+# Relay Worker build (ops/relay-build): deploy/cloudflare-email-relay/build.mjs,
+#   tests/relay-worker-build.test.mjs
+#
+# Upgrade = rebase onto a chosen upstream commit (never onto upstream `main` blindly):
+#   1. Read upstream's changelog/<version>.md and its security advisories for that version.
+#   2. Take a pre-upgrade database dump (homelab side).
+#   3. git fetch upstream
+#   4. Rebase each feature branch onto the chosen SHA and run its tests (the tests of its
+#      files in TEST_FILES below; npm run db:bundle first).
+#   5. git checkout -B homelab <new base>, re-merge the three branches with `--no-ff`, one at a
+#      time, then re-apply the CI commits (ci/gate.sh and this file).
+#   6. Regenerate the fork-rule list with the command above (new base) and update its count.
+#   7. Rebuild and re-commit the Worker asset (ops/relay-build): its header SHA changed.
+#   8. Run the `test` job's script locally with TEST_FILES (see Gate) and re-measure the Memory
+#      figures below.
+#   9. git push --force-with-lease origin homelab
+#  10. git tag homelab-<upstream sha12>.<n> && git push origin homelab-<upstream sha12>.<n>
+#      (push only that tag, never `--tags`, never reuse a tag). The tag pipeline prints
+#      `mailflare digest: sha256:...`: deploy by that digest.
 #
 # Baseline and gate
 # -----------------
-# Base: upstream hieunc229/mailflare 4bfd81436d2c5ef647ab6160c5ce85db63239376 (4bfd814,
-# package.json 0.5.7, AGPL-3.0). Measured 2026-12-01 in node:22-bookworm, --memory 6g:
+# Measured 2026-12-01 at the base in node:22-bookworm, --memory 6g:
 #
 #   | step                           | result                                              | time  | peak RSS         |
 #   |--------------------------------|-----------------------------------------------------|-------|------------------|
@@ -44,12 +92,23 @@
 #
 # Per-step times and memory (above) are why one `test` job is enough: each step fits the 6 Gi
 # runner one job at a time (`concurrent = 1`). Step 4 check (whole `test` script, run locally
-# in Docker as CI does): 121 s wall (npm ci, db:bundle, both gates and 22 test files: 165 tests, 163 pass, 0 fail, 2 skipped), no OOM kill.
+# in Docker as CI does): 131 s wall on the assembled `homelab` (npm ci, db:bundle, both gates and the final TEST_FILES: 226 tests, 224 pass, 0 fail, 2 skipped), no OOM kill.
 #
-# Pins: the image is pinned by tag and multi-arch index digest. Resolve a new digest with
-# `docker buildx imagetools inspect node:22-bookworm`. Renovate does not see this repository, so
-# every pin is bumped by hand. The full node:22-bookworm image (not -slim) is used because
-# `npm ci` builds better-sqlite3 with gyp and needs python3, make and g++.
+# Memory: the job runs its steps one after another in the 6 GiB limit, so only the largest
+# counts. Peak RSS, from the table above: `npm run build` 2.4 GB (50 s) is the largest step
+# (needed by the image build, not run by `test`); lint 1.6 GB, tsc 1.5 GB, npm ci 1.1 GB, the
+# test files under 1 GB. All are well under the limit and the job needs no split.
+# Image build check: recorded after the first full docker build.
+#
+# Pins: the node image is pinned by tag and multi-arch index digest, and so is the buildkit
+# image (moby/buildkit:v0.34.1-rootless, the one open-pencil uses). Resolve a new digest with
+# `docker buildx imagetools inspect <name:tag>`; write the tag and digest together. Renovate
+# does not see this repository, so every pin is bumped by hand. The full node:22-bookworm
+# image (not -slim) is used because `npm ci` builds better-sqlite3 with gyp and needs python3,
+# make and g++. The image itself is built from the unchanged upstream Dockerfile.
+#
+# Image tag: $CI_COMMIT_TAG (images are built only from `homelab-*` tags; a push to the branch
+# runs the test job only).
 
 stages: [test, build]
 
@@ -74,9 +133,48 @@ test:
       tests/send-*.test.mjs
       tests/intake-signature.test.mjs
       tests/database-dialects.test.mjs
+      tests/raw-sweeper.test.mjs
+      tests/inbound-redrive.test.mjs
+      tests/file-bucket-durable.test.mjs
+      tests/send-failure.test.mjs
+      tests/send-failure-routes.test.mjs
+      tests/outbound-recovery.test.mjs
+      tests/send-failed-banner.test.mjs
+      tests/relay-worker-build.test.mjs
   script:
     - npm ci
     - npm run db:bundle
     - bash ci/gate.sh tsc
     - bash ci/gate.sh lint
     - node --test $TEST_FILES
+
+build:
+  stage: build
+  needs: [test]
+  image:
+    name: moby/buildkit:v0.34.1-rootless@sha256:f68752a5a94acfcdad2d07867b7075601a421638e17fc5f28efc1c814d0c4f89
+    entrypoint: [""]
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  script:
+    - |
+      set -eu
+      AUTH=$(printf '%s:%s' "$REGISTRY_USER" "$REGISTRY_PASS" | base64 | tr -d '\n')
+      HOST=$(echo "$REGISTRY_IMAGE_BASE" | cut -d/ -f1)
+      mkdir -p ~/.docker
+      printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$HOST" "$AUTH" > ~/.docker/config.json
+
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=. \
+        --local dockerfile=. \
+        --opt filename=Dockerfile \
+        --opt platform=linux/amd64 \
+        --output "type=image,name=${REGISTRY_IMAGE_BASE}/mailflare:${CI_COMMIT_TAG},push=true" \
+        --metadata-file /tmp/build.json
+
+      DIGEST=$(sed -n 's/.*"containerimage.digest": *"\(sha256:[0-9a-f]\{64\}\)".*/\1/p' /tmp/build.json)
+      [ -n "$DIGEST" ] || { echo "no digest in /tmp/build.json" >&2; exit 1; }
+      echo "mailflare digest: ${DIGEST}"
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^homelab-/
