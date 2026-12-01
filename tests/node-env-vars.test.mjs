@@ -26,7 +26,7 @@ const forwarded = {
 	OIDC_ISSUER: "https://idp.example.com/realms/x",
 	OIDC_CLIENT_ID: "mailflare",
 	OIDC_CLIENT_SECRET: "secret",
-	OIDC_LABEL: "Keycloak",
+	OIDC_LABEL: "Acme ID",
 	OIDC_REQUIRED_CLAIMS: '{"idp":"github"}',
 	PASSWORD_LOGIN: "off",
 };

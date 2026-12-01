@@ -77,7 +77,7 @@ function setup({ env = {}, user = null, provider = idp } = {}) {
 			OIDC_ISSUER: provider.issuer,
 			OIDC_CLIENT_ID: provider.clientId,
 			OIDC_CLIENT_SECRET: provider.clientSecret,
-			OIDC_LABEL: "Keycloak",
+			OIDC_LABEL: "Acme ID",
 			OIDC_REQUIRED_CLAIMS: '{"idp":"github"}',
 			...env,
 		},

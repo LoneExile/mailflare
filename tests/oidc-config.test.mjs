@@ -56,14 +56,14 @@ test("a complete configuration is normalised", () =>
 			OIDC_ISSUER: " https://kc.test/realms/h/ ",
 			OIDC_CLIENT_ID: "mf",
 			OIDC_CLIENT_SECRET: "s",
-			OIDC_LABEL: " Keycloak ",
+			OIDC_LABEL: " Acme ID ",
 			OIDC_REQUIRED_CLAIMS: '{"idp":"github","n":1,"b":true}',
 		}),
 		{
 			issuer: "https://kc.test/realms/h",
 			clientId: "mf",
 			clientSecret: "s",
-			label: "Keycloak",
+			label: "Acme ID",
 			requiredClaims: { idp: "github", n: 1, b: true },
 		},
 	));

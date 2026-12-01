@@ -95,7 +95,7 @@ function setup({ env = {}, provider = idp, linked = false, u1Hash = HASH } = {})
 			OIDC_ISSUER: provider.issuer,
 			OIDC_CLIENT_ID: provider.clientId,
 			OIDC_CLIENT_SECRET: provider.clientSecret,
-			OIDC_LABEL: "Keycloak",
+			OIDC_LABEL: "Acme ID",
 			OIDC_REQUIRED_CLAIMS: '{"idp":"github"}',
 			...env,
 		},
@@ -499,7 +499,7 @@ test("the security status reports OIDC state and a usable-password flag", async 
 	setup();
 	u1 = await user("u1");
 	status = await statusOf(u1.cookie);
-	assert.deepEqual(status.oidc, { label: "Keycloak", linked: false, linkedAt: null });
+	assert.deepEqual(status.oidc, { label: "Acme ID", linked: false, linkedAt: null });
 	assert.equal(status.passwordSet, true);
 	assert.equal(status.passwordLoginEnabled, true);
 	assert.equal(typeof status.requireSecondFactor, "boolean");
@@ -511,7 +511,7 @@ test("the security status reports OIDC state and a usable-password flag", async 
 	const linkedAt = Date.UTC(2026, 0, 2);
 	sqlite.prepare("INSERT INTO user_identities (id, issuer, subject, user_id, created_at) VALUES ('i1', ?, 'kc-owner', 'u1', ?)").run(idp.issuer, linkedAt / 1000);
 	status = await statusOf(u1.cookie);
-	assert.deepEqual(status.oidc, { label: "Keycloak", linked: true, linkedAt: new Date(linkedAt).toISOString() });
+	assert.deepEqual(status.oidc, { label: "Acme ID", linked: true, linkedAt: new Date(linkedAt).toISOString() });
 
 	// PASSWORD_LOGIN off: the password is not usable even though the hash is there
 	setup({ linked: true, env: { PASSWORD_LOGIN: "off" } });
