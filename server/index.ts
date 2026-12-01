@@ -21,6 +21,7 @@ import { serveFetch } from "./runtime/fetch-adapter";
 import { installPublicFetch } from "./runtime/public-fetch";
 import { applyMigrations } from "./runtime/migrate";
 import { startScheduler } from "./runtime/scheduler";
+import { startOutboundRecovery } from "./runtime/outbound-recovery";
 import { startSmtpListener } from "./runtime/smtp";
 
 /**
@@ -143,8 +144,10 @@ async function main() {
 		});
 	}
 	const stopScheduler = startScheduler(env);
+	const stopOutboundRecovery = startOutboundRecovery(env);
 
 	const shutdown = () => {
+		stopOutboundRecovery();
 		stopScheduler();
 		runtime.inboundQueue.stop();
 		runtime.outboundQueue.stop();
