@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -99,15 +99,37 @@ export class FileBucket {
 	}
 
 	private async readMeta(key: string): Promise<StoredMeta | null> {
+		let path: string;
+		let info;
 		try {
-			return JSON.parse(await readFile(`${this.pathFor(key)}.meta.json`, "utf8")) as StoredMeta;
+			// A refused key reads as missing. A crash between the sidecar and body renames leaves an orphan sidecar: no body, no object.
+			path = this.pathFor(key);
+			info = await stat(path);
 		} catch {
+			return null;
+		}
+		try {
+			return JSON.parse(await readFile(`${path}.meta.json`, "utf8")) as StoredMeta;
+		} catch {
+			return { size: info.size, uploaded: info.mtime.toISOString(), etag: String(info.mtimeMs) };
+		}
+	}
+
+	/** Writes to `<path>.<uuid>.tmp`, fsyncs, then renames over `path`; the temp file is removed on any failure. */
+	private async writeDurably(path: string, data: Buffer | string) {
+		const tmp = `${path}.${randomUUID()}.tmp`;
+		try {
+			const handle = await open(tmp, "w");
 			try {
-				const info = await stat(this.pathFor(key));
-				return { size: info.size, uploaded: info.mtime.toISOString(), etag: String(info.mtimeMs) };
-			} catch {
-				return null;
+				await handle.writeFile(data);
+				await handle.sync();
+			} finally {
+				await handle.close();
 			}
+			await rename(tmp, path);
+		} catch (error) {
+			await rm(tmp, { force: true });
+			throw error;
 		}
 	}
 
@@ -153,8 +175,15 @@ export class FileBucket {
 			uploaded: new Date().toISOString(),
 			etag: `${Date.now().toString(16)}-${buffer.byteLength.toString(16)}`,
 		};
-		await writeFile(path, buffer);
-		await writeFile(`${path}.meta.json`, JSON.stringify(meta));
+		// Sidecar first, body last: the body's rename is what makes the object visible.
+		await this.writeDurably(`${path}.meta.json`, JSON.stringify(meta));
+		await this.writeDurably(path, buffer);
+		const directory = await open(dirname(path), "r");
+		try {
+			await directory.sync();
+		} finally {
+			await directory.close();
+		}
 		return new FileObject(key, path, meta);
 	}
 
@@ -225,7 +254,7 @@ export class FileBucket {
 			for (const entry of entries) {
 				const key = relative ? `${relative}/${entry.name}` : entry.name;
 				if (entry.isDirectory()) await walk(join(directory, entry.name), key);
-				else if (!entry.name.endsWith(".meta.json") && key.startsWith(prefix)) keys.push(key);
+				else if (!entry.name.endsWith(".meta.json") && !entry.name.endsWith(".tmp") && key.startsWith(prefix)) keys.push(key);
 			}
 		};
 		await walk(this.root, "");
