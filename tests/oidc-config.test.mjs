@@ -72,6 +72,9 @@ test("the label defaults to SSO and is capped", () => {
 	assert.equal(getOidcConfig(good).label, "SSO");
 	assert.equal(getOidcConfig({ ...good, OIDC_LABEL: "   " }).label, "SSO");
 	assert.equal(getOidcConfig({ ...good, OIDC_LABEL: "a".repeat(80) }).label, "a".repeat(40));
+	const astral = getOidcConfig({ ...good, OIDC_LABEL: "😀".repeat(60) }).label;
+	assert.equal(Array.from(astral).length, 40);
+	assert.ok(astral.isWellFormed(), "the cap never cuts a surrogate pair");
 	assert.deepEqual(getOidcConfig(good).requiredClaims, {});
 });
 
@@ -93,6 +96,7 @@ test("every half-set or malformed configuration is off, never weaker", () => {
 			{ OIDC_REQUIRED_CLAIMS: '{"a":{"b":1}}' },
 			{ OIDC_REQUIRED_CLAIMS: '{"a":[1]}' },
 			{ OIDC_REQUIRED_CLAIMS: '{"a":null}' },
+			{ OIDC_REQUIRED_CLAIMS: '{"__proto__":"x"}' },
 		])
 			assert.equal(getOidcConfig({ ...good, ...bad }), null, JSON.stringify(bad));
 	});

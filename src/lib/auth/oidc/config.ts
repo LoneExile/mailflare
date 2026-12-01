@@ -43,6 +43,8 @@ function parseRequiredClaims(raw: string | undefined): Record<string, OidcClaimV
 	const claims: Record<string, OidcClaimValue> = {};
 	for (const [name, value] of Object.entries(parsed)) {
 		if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return null;
+		// "__proto__" cannot be stored as an own key by plain assignment, so the claim would vanish: refuse the whole value.
+		if (name === "__proto__") return null;
 		claims[name] = value;
 	}
 	return claims;
@@ -76,7 +78,7 @@ export function getOidcConfig(
 		issuer: rawIssuer.replace(/\/+$/, ""),
 		clientId,
 		clientSecret,
-		label: env.OIDC_LABEL?.trim().slice(0, LABEL_MAX).trim() || "SSO",
+		label: Array.from(env.OIDC_LABEL?.trim() ?? "").slice(0, LABEL_MAX).join("").trim() || "SSO",
 		requiredClaims,
 	};
 }
