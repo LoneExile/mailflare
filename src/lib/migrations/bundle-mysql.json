@@ -555,6 +555,17 @@
         "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` varchar(191) NOT NULL,\n\t`scope` varchar(191) NOT NULL,\n\t`seq` bigint NOT NULL,\n\t`value` longtext NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `jmap_query_cache_cache_key` PRIMARY KEY(`cache_key`)\n);",
         "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
       ]
+    },
+    {
+      "name": "0201_oidc_sign_in.sql",
+      "statements": [
+        "CREATE TABLE `oidc_attempts` (\n\t`id` varchar(191) NOT NULL,\n\t`state_hash` varchar(191) NOT NULL,\n\t`purpose` varchar(64) NOT NULL,\n\t`nonce_hash` longtext,\n\t`code_verifier` longtext,\n\t`user_id` varchar(191),\n\t`binding_hash` longtext NOT NULL,\n\t`expires_at` bigint NOT NULL,\n\t`used_at` bigint,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `oidc_attempts_id` PRIMARY KEY(`id`),\n\tCONSTRAINT `oidc_attempts_state_hash_unique` UNIQUE(`state_hash`)\n);",
+        "CREATE TABLE `user_identities` (\n\t`id` varchar(191) NOT NULL,\n\t`issuer` varchar(191) NOT NULL,\n\t`subject` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`created_at` bigint NOT NULL,\n\t`last_login_at` bigint,\n\tCONSTRAINT `user_identities_id` PRIMARY KEY(`id`),\n\tCONSTRAINT `user_identities_subject_idx` UNIQUE(`issuer`,`subject`),\n\tCONSTRAINT `user_identities_user_issuer_idx` UNIQUE(`user_id`,`issuer`)\n);",
+        "CREATE INDEX `oidc_attempts_user_idx` ON `oidc_attempts` (`user_id`);",
+        "CREATE INDEX `oidc_attempts_expires_idx` ON `oidc_attempts` (`expires_at`);",
+        "ALTER TABLE `oidc_attempts` ADD CONSTRAINT `oidc_attempts_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `user_identities` ADD CONSTRAINT `user_identities_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;"
+      ]
     }
   ]
 }
