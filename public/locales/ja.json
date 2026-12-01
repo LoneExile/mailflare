@@ -2557,7 +2557,7 @@
 	"authError.oidcFailed": "シングルサインオンが完了しませんでした。最初からやり直してください。",
 	"authError.passwordLoginDisabled": "このインストールではパスワードでのサインインがオフになっています。",
 	"settings.password.disabledNotice": "このインストールではパスワードでのサインインがオフになっています。",
-	"oidc.settingsTitle": "シングルサインオン({label})",
+	"oidc.settingsTitle": "シングルサインオン（{label}）",
 	"oidc.settingsDescription": "パスワードの代わりに {label} でサインインします。連携には改めての確認が必要です。",
 	"oidc.notLinked": "連携していません",
 	"oidc.linkedSince": "{date} に連携",

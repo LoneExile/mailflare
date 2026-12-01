@@ -44,3 +44,29 @@ for (const [name, catalog] of catalogs) {
 		}
 	});
 }
+
+// Each catalog keeps its own conventions in these strings too (slips a review found).
+const words = (value) => value.replace(/\{\w+\}/g, "");
+const byName = Object.fromEntries(catalogs);
+const LATIN_SCRIPT = new Set(["en", "de", "es", "fr", "ha", "id", "it", "ms", "nl", "pl", "pt-BR", "pt-PT", "sw", "tr", "vi"]);
+
+test("catalogs in another script carry no English words in the single sign-on strings", () => {
+	for (const [name, catalog] of catalogs) {
+		if (LATIN_SCRIPT.has(name)) continue;
+		for (const key of KEYS) assert.doesNotMatch(words(catalog[key]), /[A-Za-z]{2,}/, `${name}: ${key}`);
+	}
+});
+
+test("Chinese and Japanese use full-width punctuation in the single sign-on strings", () => {
+	for (const name of ["zh-CN", "ja"]) {
+		for (const key of KEYS) assert.doesNotMatch(words(byName[name][key]), /[,.:;!?()]/, `${name}: ${key}`);
+	}
+});
+
+test("German addresses the user as Sie, as the rest of its catalog does", () => {
+	for (const key of KEYS) assert.doesNotMatch(byName.de[key], /(?<!\p{L})(du|dich|dir|dein\p{L}*)(?!\p{L})/iu, key);
+});
+
+test("Polish capitalises the pronoun of address, as the rest of its catalog does", () => {
+	for (const key of KEYS) assert.doesNotMatch(byName.pl[key], /(?<!\p{L})(ty|cię|ciebie|tobie|twój|twoj\p{L}*|twoi\p{L}*)(?!\p{L})/u, key);
+});
