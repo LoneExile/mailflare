@@ -5,14 +5,17 @@ import { hasAdminAccount } from "@/lib/auth/setup";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { getEnv } from "@/lib/cloudflare";
 import { authPageMetadata } from "../auth-metadata";
+import { getOidcConfig } from "@/lib/auth/oidc/config";
+import { isPasswordLoginEnabled } from "@/lib/auth/password-policy";
 import { LoginClient } from "./login-client";
 
 export const dynamic = "force-dynamic";
 
 export const generateMetadata = () => authPageMetadata("auth.signIn");
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
-	const adding = (await searchParams).add === "1";
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ add?: string; error?: string }> }) {
+	const params = await searchParams;
+	const adding = params.add === "1";
 	const env = getEnv();
 	if (!(await hasAdminAccount(env))) redirect("/setup");
 	const cookieStore = await cookies();
@@ -21,7 +24,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
 	return (
 		<AuthGuard mode="public" allowAuthenticated={adding}>
-			<LoginClient adding={adding} />
+			<LoginClient
+				adding={adding}
+				// Not while adding an account: the callback returns to the fixed /login, which a signed-in browser leaves for /inbox.
+				oidcLabel={adding ? null : getOidcConfig(env)?.label ?? null}
+				passwordLogin={isPasswordLoginEnabled(env)}
+				oidcFailed={params.error === "oidc"}
+			/>
 		</AuthGuard>
 	);
 }

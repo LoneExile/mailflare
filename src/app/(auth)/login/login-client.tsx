@@ -25,12 +25,29 @@ import {
 	submitMfaCode,
 	submitPasskeyLogin,
 	submitPasskeyMfa,
+	submitOidcTicket,
 } from "./utils";
 
-export function LoginClient({ adding = false }: { adding?: boolean }) {
+const OIDC_FRAGMENT_PATTERN = /(?:^#|&)oidc=([^&]*)/;
+// What the callback issues: "oit_" and a URL-safe nanoid, within the 8 to 200 characters /complete accepts.
+const OIDC_TICKET_PATTERN = /^[A-Za-z0-9_-]{8,200}$/;
+
+export function LoginClient({
+  adding = false,
+  oidcLabel = null,
+  passwordLogin = true,
+  oidcFailed = false,
+}: {
+  adding?: boolean;
+  oidcLabel?: string | null;
+  passwordLogin?: boolean;
+  oidcFailed?: boolean;
+}) {
   const { t } = useLanguage();
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    oidcFailed && oidcLabel ? authErrorText("oidc_failed", t, "auth.loginFailed") : null,
+  );
   const [loading, setLoading] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Set once the password is accepted for an account with a second factor.
@@ -38,17 +55,54 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
   const [methods, setMethods] = useState<string[]>([]);
   const [code, setCode] = useState("");
   const runningRef = useRef(false);
+  const ticketRef = useRef(false);
 
   const finish = useCallback((redirect?: string) => {
     router.replace(redirect ?? "/inbox");
     router.refresh();
   }, [router]);
 
+  // The single sign-on callback hands a one-time ticket over in the URL
+  // fragment. With single sign-on off the fragment means nothing and stays.
+  // Otherwise it leaves the address bar before its value is checked, a value
+  // that is not a ticket fails without a request, and the ref keeps
+  // StrictMode's second effect from redeeming it twice.
+  useEffect(() => {
+    if (!oidcLabel || ticketRef.current) return;
+    const match = OIDC_FRAGMENT_PATTERN.exec(window.location.hash);
+    if (!match) return;
+    ticketRef.current = true;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    const ticket = match[1];
+    if (!OIDC_TICKET_PATTERN.test(ticket)) {
+      setError(authErrorText("oidc_failed", t, "auth.loginFailed"));
+      return;
+    }
+    setLoading(true);
+    void (async () => {
+      try {
+        const { ok, data } = await submitOidcTicket(ticket);
+        if (!ok) {
+          setError(authErrorText(data.code, t, "auth.loginFailed"));
+          return;
+        }
+        finish(data.redirect);
+      } catch {
+        setError(t("auth.loginUnreachable"));
+      } finally {
+        setLoading(false);
+      }
+    })();
+    // Runs once per page load; `ticketRef` is the guard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Offer saved passkeys through the browser's credential picker. This is
   // conditional mediation: it never opens a modal on its own.
   useEffect(() => {
     let cancelled = false;
-    if (!browserSupportsWebAuthn()) return;
+    // Without a password form there is no input to attach the autofill to.
+    if (!passwordLogin || !browserSupportsWebAuthn()) return;
     void (async () => {
       try {
         if (!(await browserSupportsWebAuthnAutofill())) return;
@@ -74,7 +128,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
       cancelled = true;
       WebAuthnAbortService.cancelCeremony();
     };
-  }, [finish]);
+  }, [finish, passwordLogin]);
 
   async function onPasskey() {
     if (!browserSupportsWebAuthn()) {
@@ -270,50 +324,68 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           : t("auth.signInDescription")
       }
     >
+      {oidcLabel && (
+        <div className="mb-5 space-y-5">
+          <Button asChild variant="outline" className="h-11 w-full rounded-full">
+            {/* A plain anchor on purpose: a Link would prefetch an API route that answers with a redirect. */}
+            {/* eslint-disable-next-line next/no-html-link-for-pages */}
+            <a href="/api/auth/oidc/start">{t("auth.continueWith", { label: oidcLabel })}</a>
+          </Button>
+          {passwordLogin && <p className="text-center text-xs uppercase tracking-wide text-neutral-400">{t("passkey.or")}</p>}
+        </div>
+      )}
       <form method="post" onSubmit={onSubmit} className="space-y-5">
-        <div className="space-y-2">
-          <Label htmlFor="email">{t("auth.email")}</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username webauthn"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "login-error" : undefined}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password">{t("auth.password")}</Label>
-            <Link href="/forgot-password" className="text-xs font-medium text-blue-600 hover:underline">
-              {t("auth.forgotPassword")}
-            </Link>
-          </div>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "login-error" : undefined}
-            required
-          />
-        </div>
+        {passwordLogin && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="email">{t("auth.email")}</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="username webauthn"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "login-error" : undefined}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">{t("auth.password")}</Label>
+                <Link href="/forgot-password" className="text-xs font-medium text-blue-600 hover:underline">
+                  {t("auth.forgotPassword")}
+                </Link>
+              </div>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "login-error" : undefined}
+                required
+              />
+            </div>
+          </>
+        )}
         {error && (
           <p id="login-error" role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
             {error}
           </p>
         )}
-        <TurnstileField resetSignal={turnstileReset} />
-        <Button
-          type="submit"
-          className="h-11 w-full rounded-full px-6 active:scale-[0.98]"
-          disabled={loading}
-        >
-          {loading ? t("auth.signingIn") : t("auth.signIn")}
-        </Button>
-        <p className="text-center text-xs uppercase tracking-wide text-neutral-400">{t("passkey.or")}</p>
+        {passwordLogin && (
+          <>
+            <TurnstileField resetSignal={turnstileReset} />
+            <Button
+              type="submit"
+              className="h-11 w-full rounded-full px-6 active:scale-[0.98]"
+              disabled={loading}
+            >
+              {loading ? t("auth.signingIn") : t("auth.signIn")}
+            </Button>
+            <p className="text-center text-xs uppercase tracking-wide text-neutral-400">{t("passkey.or")}</p>
+          </>
+        )}
         <Button
           type="button"
           variant="outline"

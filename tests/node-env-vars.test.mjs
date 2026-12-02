@@ -23,6 +23,12 @@ const forwarded = {
 	APNS_TEAM_ID: "team",
 	APNS_PRIVATE_KEY: "pem",
 	APNS_RELAY_URL: "https://relay.example.com",
+	OIDC_ISSUER: "https://idp.example.com/realms/x",
+	OIDC_CLIENT_ID: "mailflare",
+	OIDC_CLIENT_SECRET: "secret",
+	OIDC_LABEL: "Acme ID",
+	OIDC_REQUIRED_CLAIMS: '{"idp":"github"}',
+	PASSWORD_LOGIN: "off",
 };
 
 test("the Node runtime env carries the documented variables, including the signed-header hardening flag", (t) => {

@@ -21,7 +21,9 @@ export type StepUpAction =
 	| "routing.forward"
 	| "webhook.change"
 	| "app_password.create"
-	| "api_key.create";
+	| "api_key.create"
+	| "oidc.link"
+	| "oidc.unlink";
 
 export type StepUpGrantInput = {
 	token: string;

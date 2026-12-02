@@ -163,6 +163,8 @@ export const stepUpActionSchema = z.enum([
 	"webhook.change",
 	"app_password.create",
 	"api_key.create",
+	"oidc.link",
+	"oidc.unlink",
 ]);
 
 export const loginEmailChangeSchema = z.object({

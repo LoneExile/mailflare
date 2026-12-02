@@ -107,6 +107,7 @@ export function PasswordSettings() {
 	}
 
 	if (!status && loadFailed) return <p role="alert" className="text-sm text-neutral-500">{t("settings.password.failed")}</p>;
+	if (status?.passwordLoginEnabled === false) return <p className="text-sm text-neutral-500">{t("settings.password.disabledNotice")}</p>;
 	// Most accounts have a password, so that form shows while the status loads; its buttons wait for it.
 	const passwordSet = status?.passwordSet ?? true;
 	const hasPasskeys = !status || status.passkeys.length > 0;
