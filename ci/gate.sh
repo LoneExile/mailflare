@@ -95,11 +95,12 @@ EOF
   [ "$fails" -eq 0 ]
 }
 
-selftest-tsc() {
-  local dir fails=0 rc out before after
+selftest-tsc() { # dir is global: the EXIT trap runs after the function's locals are gone
+  local fails=0 rc out before after
   if [ ! -x node_modules/.bin/tsc ]; then echo "selftest-tsc: node_modules/.bin/tsc is missing (run npm ci first)" >&2; return 1; fi
+  rm -rf "$PWD"/.gate-selftest.* # left behind by a run that was killed before its trap ran
   dir=$(mktemp -d -p "$PWD" .gate-selftest.XXXXXX)
-  trap 'rm -rf "$dir"' RETURN
+  trap 'rm -rf "$dir"' EXIT INT TERM
   printf '{"compilerOptions":{"noEmit":true,"incremental":true,"strict":true}}\n' >"$dir/tsconfig.json"
   printf 'export const n: number = "x";\n' >"$dir/a.ts"
   check() { # name, 0|1 (1 = failed)

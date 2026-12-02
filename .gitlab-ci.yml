@@ -104,8 +104,8 @@
 # message-selection-navigation.
 #
 # The baseline is red, so the gate is a ratchet, not "all green". No change may add to it:
-# - Tests: `node --test $TEST_FILES` must exit 0. TEST_FILES holds only files that pass at the
-#   pin; none of the 13 is in it. tests/i18n.test.mjs is out as well: it is a single test that
+# - Tests: `node --test $TEST_FILES` must exit 0. TEST_FILES holds files that pass at the
+#   pin plus the feature branches' own tests; none of the 13 is in it. tests/i18n.test.mjs is out as well: it is a single test that
 #   loops over the locales and stops at the first mismatch (pt-BR), and all 33 locale files
 #   already lack 18 to 41 English keys at the pin (upstream relies on per-key English fallback),
 #   so it cannot vouch for our keys.
