@@ -7,16 +7,22 @@
 #
 # Branches: `homelab` = the pin + `git merge --no-ff` of fix/inbound-redrive (re-drive of raw
 # mail stored but never processed, durable file-bucket writes), fix/send-failure (record, show and
-# resend sends the provider refused; recovery of interrupted sends at start) and ops/relay-build
-# (single-file build of the Cloudflare email relay Worker), merged one at a time in that order
-# (the first two conflict in server/index.ts: keep both start/stop calls), then the CI commits
-# (ci/gate.sh and this file). Each feature branch stays rebase-able on its own. Tags
-# `homelab-<upstream sha12>.<n>` build images.
+# resend sends the provider refused; recovery of interrupted sends at start), ops/relay-build
+# (single-file build of the Cloudflare email relay Worker) and feat/oidc-sign-in (generic OIDC
+# sign-in: `jose`, tables `oidc_attempts` and `user_identities`, migration `0201_oidc_sign_in` in
+# all three dialects, `/api/auth/oidc/*`, `PASSWORD_LOGIN`), merged one at a time in that order
+# (the first two conflict in server/index.ts: keep both start/stop calls; the last two conflict in
+# src/lib/i18n/en.json: keep both key blocks, add the comma after the first block's last entry),
+# then the CI commits (ci/gate.sh and this file). Each feature branch stays rebase-able on its
+# own. Tags `homelab-<upstream sha12>.<n>` build images. Migration 0201 is one-way (an application
+# database newer than the image refuses to start), so going back to an image without
+# feat/oidc-sign-in after the migration ran is a database restore.
 #
-# Fork rule: outside this file, the fork changes upstream in the 70 files below (ci/gate.sh,
-# the three branches' code, tests, docs, `src/lib/i18n/en.json` and all 33 `public/locales/*.json`).
-# Nothing in them is specific to this homelab. After a rebase, check that this prints exactly
-# them (replace 4bfd81436d2c with the base you rebased onto):
+# Fork rule: outside this file, the fork changes upstream in the 135 files below (ci/gate.sh, the
+# four branches' code, tests, docs, `src/lib/i18n/en.json` and all 33 `public/locales/*.json`).
+# Nothing in them is specific to this homelab (the i18n catalogs contain the pre-existing key
+# `home.homeLabel`, which a case-insensitive grep for "homelab" matches). After a rebase, check
+# that this prints exactly them (replace 4bfd81436d2c with the base you rebased onto):
 #   git diff --name-only 4bfd81436d2c HEAD -- . ':!.gitlab-ci.yml'
 # ci/gate.sh (the CI gate, see below)
 # Inbound re-drive and durable writes (fix/inbound-redrive): .env.docker.example,
@@ -33,6 +39,27 @@
 #   tests/{send-failure,send-failure-routes,outbound-recovery,send-failed-banner}.test.mjs
 # Relay Worker build (ops/relay-build): deploy/cloudflare-email-relay/build.mjs,
 #   tests/relay-worker-build.test.mjs
+# Generic OIDC sign-in (feat/oidc-sign-in): CLAUDE.md, docs/usage/account-security.md,
+#   drizzle/migrations{,-pg,-mysql}/0201_oidc_sign_in.sql,
+#   drizzle/migrations{,-pg,-mysql}/meta/_journal.json,
+#   src/lib/migrations/bundle{,-mysql,-postgres}.json, env.d.ts, lint.config.ts, package.json,
+#   package-lock.json, server/runtime/env.ts, src/db/schema/index.ts, src/lib/validators.ts,
+#   src/app/(auth)/login/{login-client.tsx,page.tsx,utils.ts},
+#   src/app/(settings)/settings/security/page.tsx,
+#   src/app/api/auth/{device,login,step-up}/route.ts,
+#   src/app/api/auth/oidc/{callback,complete,start}/route.ts,
+#   src/app/api/auth/password-reset/{confirm,request}/route.ts,
+#   src/app/api/settings/oidc/route.ts, src/app/api/settings/passkeys/[id]/route.ts,
+#   src/app/api/settings/{password,security}/route.ts,
+#   src/components/settings/{oidc-settings-utils.ts,oidc-settings.tsx,passkey-settings-types.d.ts,password-settings.tsx},
+#   src/lib/auth/{activity-types.d.ts,error-codes.ts,error-messages.ts,password-policy.ts,purge.ts},
+#   src/lib/auth/oidc/{attempts,config,http,identities,protocol}.ts,
+#   src/lib/auth/webauthn/{authorize.ts,step-up-types.d.ts},
+#   src/lib/backups/{export.ts,table-groups.ts,types.d.ts},
+#   tests/helpers/oidc-idp.mjs, tests/oidc-*.test.mjs (8 files),
+#   tests/{auth-expired-purge,backup-restore-oidc,node-env-vars}.test.mjs
+#   (also touches, listed above: .env.docker.example, docs/deploy-docker.md,
+#   src/lib/i18n/en.json, public/locales/*.json)
 #
 # Upgrade = rebase onto a chosen upstream commit (never onto upstream `main` blindly):
 #   1. Read upstream's changelog/<version>.md and its security advisories for that version.
@@ -40,8 +67,10 @@
 #   3. git fetch upstream
 #   4. Rebase each feature branch onto the chosen SHA and run its tests (the tests of its
 #      files in TEST_FILES below; npm run db:bundle first).
-#   5. git checkout -B homelab <new base>, re-merge the three branches with `--no-ff`, one at a
-#      time, then re-apply the CI commits (ci/gate.sh and this file).
+#   5. git checkout -B homelab <new base>, re-merge the four branches with `--no-ff`, one at a
+#      time (server/index.ts conflicts between the first two: keep both start/stop calls;
+#      src/lib/i18n/en.json between the last two: keep both key blocks, add the comma), then
+#      re-apply the CI commits (ci/gate.sh and this file).
 #   6. Regenerate the fork-rule list with the command above (new base) and update its count.
 #   7. Rebuild and re-commit the Worker asset (ops/relay-build): its header SHA changed.
 #   8. Run the `test` job's script locally with TEST_FILES (see Gate) and re-measure the Memory
@@ -80,10 +109,15 @@
 #   loops over the locales and stops at the first mismatch (pt-BR), and all 33 locale files
 #   already lack 18 to 41 English keys at the pin (upstream relies on per-key English fallback),
 #   so it cannot vouch for our keys.
-# - `ci/gate.sh tsc`: runs `npx tsc --noEmit`; fails when there are more than 3 errors or when
-#   any error is in a file other than src/app/(admin)/domains/DomainDnsDetails.tsx or
-#   src/lib/mcp/admin-tools.ts (positions are ignored, so a rebase that moves lines does not
-#   trip it).
+# - `ci/gate.sh tsc`: runs `npx tsc --noEmit --incremental false`; fails when there are more than
+#   3 errors or when any error is in a file other than
+#   src/app/(admin)/domains/DomainDnsDetails.tsx or src/lib/mcp/admin-tools.ts (positions are
+#   ignored, so a rebase that moves lines does not trip it). tsconfig.json has `incremental:
+#   true`, and with a stale tsconfig.tsbuildinfo a plain `tsc --noEmit` exits 1 instead of 2 on
+#   the same type errors, which the status check below reads as a crash; the flag never reads or
+#   writes the cache. `bash ci/gate.sh selftest-tsc` proves that on a throwaway fixture project
+#   (stale cache: exit 2, cache untouched; no cache: exit 2, none created). It needs the installed
+#   tsc, so it runs after `npm ci`, while `selftest` runs before it.
 # - `ci/gate.sh lint`: runs `npm run lint`, reads the oxlint summary line
 #   (`Found <W> warnings and <E> errors`), fails when E > 8, prints W for the record and does not
 #   gate on it.
@@ -94,20 +128,23 @@
 #   that to check the gate itself, and it is the first step of the `test` job.
 #
 # Per-step times and memory (above) are why one `test` job is enough: each step fits the 6 Gi
-# runner one job at a time (`concurrent = 1`). Step 4 check (whole `test` script, run locally
-# in Docker as CI does): 134 s wall on the assembled `homelab` after the final-review fixes (gate selftest, npm ci,
-# db:bundle, both gates and the final TEST_FILES: 232 tests, 230 pass, 0 fail, 2 skipped), no OOM kill.
+# runner one job at a time (`concurrent = 1`). Step 4 check (2026-12-02, whole `test` script, run
+# locally in Docker as CI does, on the staged `homelab` with feat/oidc-sign-in): 146 s wall (gate
+# selftest 0 s, npm ci 59 s, selftest-tsc 11 s, db:bundle 0 s, tsc gate 20 s with 3 errors, lint
+# gate 25 s with 8 errors and 3130 warnings, TEST_FILES 31 s: 424 tests, 422 pass, 0 fail, 2
+# skipped), no OOM kill.
 #
 # Memory: the job runs its steps one after another in the 6 GiB limit, so only the largest
 # counts. Peak RSS, from the table above (it excludes page cache): `npm run build` 2.4 GB (50 s)
 # is the largest step (needed by the image build, not run by `test`); lint 1.6 GB, tsc 1.5 GB,
-# npm ci 1.1 GB, the test files under 1 GB. The cgroup `memory.peak` of the same build step, 3.6
+# npm ci 1.1 GB, the test files under 1 GB. The cgroup `memory.peak` of the same build step, 3.9
 # GiB below, includes page cache. Both are under the 6 GiB limit and the job needs no split.
-# Image build check (2026-12-01, assembled `homelab`): `docker build --platform linux/amd64
-# --memory 6g --memory-swap 6g .` succeeded in 153 s (warm layer cache). BuildKit under the docker
-# driver may not enforce --memory, so `npm run build:node` was also run alone in node:22-bookworm
-# under a real 6 GiB cgroup limit (--memory 6g --memory-swap 6g): exit 0, not OOM-killed, 29 s,
-# peak 3.6 GiB (cgroup memory.peak, page cache included).
+# Image build check (2026-12-02, staged `homelab` with feat/oidc-sign-in): `docker build
+# --platform linux/amd64 --memory 6g --memory-swap 6g .` succeeded in 130 s (layer cache not cleared),
+# image 389 MB (388678865 bytes), linux/amd64. BuildKit under the docker driver may not enforce
+# --memory, so `npm run build:node` was also run alone in node:22-bookworm under a real 6 GiB
+# cgroup limit (--memory 6g --memory-swap 6g): exit 0, not OOM-killed, 28 s, peak 3.9 GiB
+# (cgroup memory.peak, page cache included).
 #
 # Pins: the node image is pinned by tag and multi-arch index digest, and so is the buildkit
 # image (moby/buildkit:v0.34.1-rootless, the one open-pencil uses). Resolve a new digest with
@@ -150,6 +187,11 @@ test:
       tests/outbound-recovery.test.mjs
       tests/send-failed-banner.test.mjs
       tests/relay-worker-build.test.mjs
+      tests/oidc-*.test.mjs
+      tests/backup-restore-oidc.test.mjs
+      tests/backup-table-list.test.mjs
+      tests/auth-expired-purge.test.mjs
+      tests/node-env-vars.test.mjs
   script:
     - bash ci/gate.sh selftest
     - npm ci
