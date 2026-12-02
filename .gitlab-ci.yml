@@ -104,11 +104,11 @@
 # message-selection-navigation.
 #
 # The baseline is red, so the gate is a ratchet, not "all green". No change may add to it:
-# - Tests: `node --test $TEST_FILES` must exit 0. TEST_FILES holds files that pass at the
-#   pin plus the feature branches' own tests; none of the 13 is in it. tests/i18n.test.mjs is out as well: it is a single test that
-#   loops over the locales and stops at the first mismatch (pt-BR), and all 33 locale files
-#   already lack 18 to 41 English keys at the pin (upstream relies on per-key English fallback),
-#   so it cannot vouch for our keys.
+# - Tests: `node --test $TEST_FILES` must exit 0. TEST_FILES holds files that pass at the pin plus
+#   the feature branches' own tests; none of the 13 is in it. tests/i18n.test.mjs is out as well:
+#   it is a single test that loops over the locales and stops at the first mismatch (pt-BR), and
+#   all 33 locale files already lack 18 to 41 English keys at the pin (upstream relies on per-key
+#   English fallback), so it cannot vouch for our keys.
 # - `ci/gate.sh tsc`: runs `npx tsc --noEmit --incremental false`; fails when there are more than
 #   3 errors or when any error is in a file other than
 #   src/app/(admin)/domains/DomainDnsDetails.tsx or src/lib/mcp/admin-tools.ts (positions are
@@ -140,10 +140,10 @@
 # npm ci 1.1 GB, the test files under 1 GB. The cgroup `memory.peak` of the same build step, 3.9
 # GiB below, includes page cache. Both are under the 6 GiB limit and the job needs no split.
 # Image build check (2026-12-02, staged `homelab` with feat/oidc-sign-in): `docker build
-# --platform linux/amd64 --memory 6g --memory-swap 6g .` succeeded in 130 s (layer cache not cleared),
-# image 389 MB (388678865 bytes), linux/amd64. BuildKit under the docker driver may not enforce
-# --memory, so `npm run build:node` was also run alone in node:22-bookworm under a real 6 GiB
-# cgroup limit (--memory 6g --memory-swap 6g): exit 0, not OOM-killed, 28 s, peak 3.9 GiB
+# --platform linux/amd64 --memory 6g --memory-swap 6g .` succeeded in 130 s (layer cache not
+# cleared), image 389 MB (388678865 bytes), linux/amd64. BuildKit under the docker driver may not
+# enforce --memory, so `npm run build:node` was also run alone in node:22-bookworm under a real
+# 6 GiB cgroup limit (--memory 6g --memory-swap 6g): exit 0, not OOM-killed, 28 s, peak 3.9 GiB
 # (cgroup memory.peak, page cache included).
 #
 # Pins: the node image is pinned by tag and multi-arch index digest, and so is the buildkit
