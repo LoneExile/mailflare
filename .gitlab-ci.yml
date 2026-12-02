@@ -11,12 +11,12 @@
 # (single-file build of the Cloudflare email relay Worker) and feat/oidc-sign-in (generic OIDC
 # sign-in: `jose`, tables `oidc_attempts` and `user_identities`, migration `0201_oidc_sign_in` in
 # all three dialects, `/api/auth/oidc/*`, `PASSWORD_LOGIN`), merged one at a time in that order
-# (the first two conflict in server/index.ts: keep both start/stop calls; the last two conflict in
-# src/lib/i18n/en.json: keep both key blocks, add the comma after the first block's last entry),
-# then the CI commits (ci/gate.sh and this file). Each feature branch stays rebase-able on its
-# own. Tags `homelab-<upstream sha12>.<n>` build images. Migration 0201 is one-way (an application
-# database newer than the image refuses to start), so going back to an image without
-# feat/oidc-sign-in after the migration ran is a database restore.
+# (the first two conflict in server/index.ts: keep both start/stop calls; fix/send-failure and
+# feat/oidc-sign-in conflict in src/lib/i18n/en.json: keep both key blocks, add the comma after
+# the first block's last entry), then the CI commits (ci/gate.sh and this file). Each feature
+# branch stays rebase-able on its own. Tags `homelab-<upstream sha12>.<n>` build images.
+# Migration 0201 is one-way (an application database newer than the image refuses to start), so
+# going back to an image without feat/oidc-sign-in after the migration ran is a database restore.
 #
 # Fork rule: outside this file, the fork changes upstream in the 135 files below (ci/gate.sh, the
 # four branches' code, tests, docs, `src/lib/i18n/en.json` and all 33 `public/locales/*.json`).
@@ -69,8 +69,8 @@
 #      files in TEST_FILES below; npm run db:bundle first).
 #   5. git checkout -B homelab <new base>, re-merge the four branches with `--no-ff`, one at a
 #      time (server/index.ts conflicts between the first two: keep both start/stop calls;
-#      src/lib/i18n/en.json between the last two: keep both key blocks, add the comma), then
-#      re-apply the CI commits (ci/gate.sh and this file).
+#      src/lib/i18n/en.json between fix/send-failure and feat/oidc-sign-in: keep both key
+#      blocks, add the comma), then re-apply the CI commits (ci/gate.sh and this file).
 #   6. Regenerate the fork-rule list with the command above (new base) and update its count.
 #   7. Rebuild and re-commit the Worker asset (ops/relay-build): its header SHA changed.
 #   8. Run the `test` job's script locally with TEST_FILES (see Gate) and re-measure the Memory
@@ -112,17 +112,17 @@
 # - `ci/gate.sh tsc`: runs `npx tsc --noEmit --incremental false`; fails when there are more than
 #   3 errors or when any error is in a file other than
 #   src/app/(admin)/domains/DomainDnsDetails.tsx or src/lib/mcp/admin-tools.ts (positions are
-#   ignored, so a rebase that moves lines does not trip it). tsconfig.json has `incremental:
-#   true`, and with a stale tsconfig.tsbuildinfo a plain `tsc --noEmit` exits 1 instead of 2 on
-#   the same type errors, which the status check below reads as a crash; the flag never reads or
-#   writes the cache. `bash ci/gate.sh selftest-tsc` proves that on a throwaway fixture project
-#   (stale cache: exit 2, cache untouched; no cache: exit 2, none created). It needs the installed
-#   tsc, so it runs after `npm ci`, while `selftest` runs before it.
+#   ignored, so a rebase that moves lines does not trip it). It also fails when tsc exits with a
+#   status other than 0 or 2 (crash, OOM kill) and when tsc exits 2 but no `file(l,c): error TS`
+#   line was counted. tsconfig.json has `incremental: true`, and with a stale tsconfig.tsbuildinfo
+#   a plain `tsc --noEmit` exits 1 instead of 2 on the same type errors, which that status check
+#   reads as a crash; the flag never reads or writes the cache. `bash ci/gate.sh selftest-tsc`
+#   proves that on a throwaway fixture project (stale cache: exit 2, cache untouched; no cache:
+#   exit 2, none created). It needs the installed tsc, so it runs after `npm ci`, while
+#   `selftest` runs before it.
 # - `ci/gate.sh lint`: runs `npm run lint`, reads the oxlint summary line
 #   (`Found <W> warnings and <E> errors`), fails when E > 8, prints W for the record and does not
 #   gate on it.
-#   It also fails when tsc exits with a status other than 0 or 2 (crash, OOM kill) and when tsc
-#   exits 2 but no `file(l,c): error TS` line was counted.
 # - Both subcommands read a saved output instead of running the tool when `GATE_FROM=<file>` is
 #   set (`GATE_FROM_STATUS=<n>` is the tool's exit status then); `bash ci/gate.sh selftest` uses
 #   that to check the gate itself, and it is the first step of the `test` job.
@@ -168,7 +168,8 @@ test:
     # The runner runs build containers as uid 1000.
     HOME: /tmp
     npm_config_cache: /tmp/npm
-    # Space-separated globs, expanded by the shell. Only files that pass at the pin.
+    # Space-separated globs, expanded by the shell. Files that pass at the pin plus the feature
+    # branches' own tests.
     TEST_FILES: >-
       tests/passkey-auth-db.test.mjs
       tests/password-*.test.mjs
@@ -190,8 +191,10 @@ test:
       tests/oidc-*.test.mjs
       tests/backup-restore-oidc.test.mjs
       tests/backup-table-list.test.mjs
+      tests/backup-restore-passkeys.test.mjs
       tests/auth-expired-purge.test.mjs
       tests/node-env-vars.test.mjs
+      tests/webhook-reauth.test.mjs
   script:
     - bash ci/gate.sh selftest
     - npm ci
