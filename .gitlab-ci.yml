@@ -153,6 +153,7 @@ test:
   script:
     - bash ci/gate.sh selftest
     - npm ci
+    - bash ci/gate.sh selftest-tsc
     - npm run db:bundle
     - bash ci/gate.sh tsc
     - bash ci/gate.sh lint

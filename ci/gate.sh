@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Error ratchet for the homelab fork (baseline of upstream 4bfd814 is red; see .gitlab-ci.yml).
-#   gate.sh tsc       npx tsc --noEmit: at most 3 errors, only in the two allowed files
-#   gate.sh lint      npm run lint: at most 8 errors (warnings are printed, not gated)
-#   gate.sh selftest  checks the gate itself against fixtures
+#   gate.sh tsc          npx tsc --noEmit --incremental false: at most 3 errors, only in the two allowed files
+#   gate.sh lint         npm run lint: at most 8 errors (warnings are printed, not gated)
+#   gate.sh selftest     checks the gate itself against fixtures (needs no node_modules)
+#   gate.sh selftest-tsc checks the tsc command against a stale incremental cache (needs node_modules)
 # GATE_FROM=<file> reads a saved output instead of running the tool; GATE_FROM_STATUS=<n> is the
 # exit status the saved run had (default 0). tsc must exit 0 or 2 (2 = type errors, and then at
 # least one `file(l,c): error TS` line must be counted); any other status (crash, OOM kill) fails.
@@ -11,6 +12,10 @@ set -u
 TSC_MAX=3
 LINT_MAX_ERRORS=8
 TSC_ALLOWED=('src/app/(admin)/domains/DomainDnsDetails.tsx' 'src/lib/mcp/admin-tools.ts')
+# tsconfig.json has `incremental: true`. With a tsconfig.tsbuildinfo left by an earlier run, tsc
+# --noEmit exits 1 instead of 2 on the same type errors, which the status check below reports as a
+# crash. --incremental false never reads or writes the cache, so the status is always a cold run's.
+TSC_CMD='npx tsc --noEmit --incremental false'
 
 output() { # $1 = command to run when GATE_FROM is unset
   if [ -n "${GATE_FROM:-}" ]; then cat "$GATE_FROM"; return "${GATE_FROM_STATUS:-0}"; else eval "$1" 2>&1; fi
@@ -18,7 +23,7 @@ output() { # $1 = command to run when GATE_FROM is unset
 
 gate_tsc() {
   local out count=0 bad=0 line file ok a status=0
-  out=$(output 'npx tsc --noEmit') || status=$?
+  out=$(output "$TSC_CMD") || status=$?
   while IFS= read -r line; do
     case "$line" in
       *"): error TS"*) ;;
@@ -90,9 +95,42 @@ EOF
   [ "$fails" -eq 0 ]
 }
 
+selftest-tsc() {
+  local dir fails=0 rc out before after
+  if [ ! -x node_modules/.bin/tsc ]; then echo "selftest-tsc: node_modules/.bin/tsc is missing (run npm ci first)" >&2; return 1; fi
+  dir=$(mktemp -d -p "$PWD" .gate-selftest.XXXXXX)
+  trap 'rm -rf "$dir"' RETURN
+  printf '{"compilerOptions":{"noEmit":true,"incremental":true,"strict":true}}\n' >"$dir/tsconfig.json"
+  printf 'export const n: number = "x";\n' >"$dir/a.ts"
+  check() { # name, 0|1 (1 = failed)
+    if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi
+  }
+
+  (cd "$dir" && npx tsc --noEmit >/dev/null 2>&1) || true
+  if [ -f "$dir/tsconfig.tsbuildinfo" ]; then echo "ok   precondition: a plain tsc run leaves tsconfig.tsbuildinfo"
+  else echo "FAIL precondition: the fixture left no cache"; fails=$((fails + 1)); fi
+
+  before=$(sha256sum "$dir/tsconfig.tsbuildinfo" 2>/dev/null)
+  rc=0; out=$(cd "$dir" && eval "$TSC_CMD" 2>&1) || rc=$?
+  after=$(sha256sum "$dir/tsconfig.tsbuildinfo" 2>/dev/null)
+  [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'a.ts(1,14): error TS' && [ -n "$before" ] && [ "$before" = "$after" ]
+  check "gate command with a stale cache: exit 2, error printed, cache untouched (exit $rc)" $?
+
+  rm -f "$dir/tsconfig.tsbuildinfo"
+  rc=0; (cd "$dir" && eval "$TSC_CMD" >/dev/null 2>&1) || rc=$?
+  [ "$rc" -eq 2 ] && [ ! -e "$dir/tsconfig.tsbuildinfo" ]
+  check "gate command without a cache: exit 2, no cache created (exit $rc)" $?
+
+  (cd "$dir" && npx tsc --noEmit >/dev/null 2>&1) || true
+  rc=0; (cd "$dir" && npx tsc --noEmit >/dev/null 2>&1) || rc=$?
+  echo "info plain 'npx tsc --noEmit' with a cache exits $rc ($([ "$rc" -eq 1 ] && echo 'the quirk' || echo 'no quirk here'))"
+  [ "$fails" -eq 0 ]
+}
+
 case "${1:-}" in
   tsc) gate_tsc ;;
   lint) gate_lint ;;
   selftest) selftest ;;
-  *) echo "usage: $0 tsc|lint|selftest" >&2; exit 2 ;;
+  selftest-tsc) selftest-tsc ;;
+  *) echo "usage: $0 tsc|lint|selftest|selftest-tsc" >&2; exit 2 ;;
 esac
