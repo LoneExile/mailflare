@@ -1,0 +1,27 @@
+# Tests that fail in upstream hieunc229/mailflare at the pin (4bfd81436d2c, package.json 0.5.7) when the
+# whole suite runs: every tests/**/*.test.mjs, in node:22-bookworm (node v22.23.5, the image the test job
+# uses). Recorded 2026-12-14 from two full runs at the pin that gave the same 15 failures.
+#
+# One line per failing test, three TAB-separated fields: <test file> <test name> <pin it was recorded at>.
+# The name is what ci/test-reporter.mjs prints: the parents of a nested test are joined with " > ", and a
+# test file that crashes before or after its tests ran is one test named after the file.
+#
+# `bash ci/gate.sh tests` fails on any failing test that is not listed here, and on any listed test that
+# now passes (or is skipped) or no longer exists. So the list only shrinks: when upstream fixes, renames
+# or removes one, delete its line. Re-record the whole list from a full run at the new base when the fork
+# is rebased onto another upstream commit (and change the pin column with it).
+tests/aws-credentials-panel.test.mjs	a refusal body that carries no report leaves the panel as it was	4bfd81436d2c
+tests/aws-credentials-panel.test.mjs	a save the server refuses shows the missing permissions and the IAM policy	4bfd81436d2c
+tests/aws-credentials-panel.test.mjs	a successful save keeps the credentials row and drops the refusal block	4bfd81436d2c
+tests/domain-force-delete-route.test.mjs	tests/domain-force-delete-route.test.mjs	4bfd81436d2c
+tests/domain-mx-restore.test.mjs	tests/domain-mx-restore.test.mjs	4bfd81436d2c
+tests/domain-receiving-status.test.mjs	tests/domain-receiving-status.test.mjs	4bfd81436d2c
+tests/i18n.test.mjs	every registered catalog has the English keys and nonempty messages and label	4bfd81436d2c
+tests/layout-mail-search-provider.test.mjs	every route group layout that renders a NavItem sidebar mounts MailSearchProvider around it	4bfd81436d2c
+tests/mailbox-auto-reply-form.test.mjs	tests/mailbox-auto-reply-form.test.mjs	4bfd81436d2c
+tests/message-list-refresh.test.mjs	refresh is present in the compact split-list toolbar	4bfd81436d2c
+tests/message-list-refresh.test.mjs	refresh keeps the current filters and page, and preserves the selection	4bfd81436d2c
+tests/message-selection-navigation.test.mjs	tests/message-selection-navigation.test.mjs	4bfd81436d2c
+tests/message-split-hover-actions.test.mjs	the compact rail keeps a small primary set and reaches the rest from overflow	4bfd81436d2c
+tests/message-undo-toast-ui.test.mjs	the stack anchors in the content column, clears the mobile compose button and is keyboard reachable	4bfd81436d2c
+tests/pwa-safe-area.test.mjs	every full-viewport app shell uses the safe-area utility	4bfd81436d2c
